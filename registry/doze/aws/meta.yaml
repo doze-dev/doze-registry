@@ -7,7 +7,7 @@ port: 4566
 example: "aws \"local\" {\n  port = 4566\n\n  bucket \"uploads\" { versioning = true }\n  queue  \"emails\"  {\n    dlq          = \"auto\"\n    max_receives = 5\n  }\n  queue  \"orders\"  {\n    fifo          = true\n    content_dedup = true\n  }\n\n  topic \"signups\" {\n    subscribe {\n      queue = \"emails\"\n      raw   = true\n    }\n  }\n\n  table \"sessions\" {\n    key = \"session_id:S\"\n    ttl = \"expires_at\"\n  }\n\n  rule \"order_placed\" {\n    pattern = \"{\\\"source\\\":[\\\"shop.checkout\\\"]}\"\n    targets = [\"queue:emails\"]\n  }\n\n  key \"app_key\" {}\n  secret \"db_password\" { value = \"s3cr3t\" }\n  parameter \"/app/feature/banner\" { value = \"hello\" }\n}\n"
 exampleLabel: local
 description: "Every doze-aws service (S3, SQS, SNS, DynamoDB, Lambda, EventBridge, Step Functions, Kinesis, API Gateway, CloudFormation, IAM, KMS, SSM, Secrets Manager, STS) behind one endpoint, as one doze instance. Declare buckets, queues, topics, tables, functions, rules, keys, secrets, parameters and state machines as nested blocks; doze keeps them as a CloudFormation stack on the instance. A stock SDK or the aws CLI points AWS_ENDPOINT_URL at the one endpoint. One process, no Docker, no JVM."
-homepage: "https://github.com/doze-dev/doze-rs"
+homepage: "https://github.com/doze-dev/doze-cloud"
 source: doze/aws
 client:
   program: aws
