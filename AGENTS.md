@@ -95,6 +95,5 @@ never merge red. Every push to `main` runs `validate.yml` again and `deploy.yml`
 
 ## Where to read more
 
-- `README.md`: the index format, how doze consumes it, the publishing lifecycle, the deploy and the domain check.
-  Parts of it predate the repository split and name older repositories.
+- `README.md`: the index format, how doze consumes it, publishing and the deploy. Parts name older repositories.
 - The header comment of each file in `scripts/` and `.github/workflows`; `withdrawn.yaml`; `SECURITY.md`.
