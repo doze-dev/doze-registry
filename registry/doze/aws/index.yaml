@@ -18,6 +18,22 @@ releases:
         sha256: 905c747ec06981887e036242df61debc5a192a41a7d332fef141bdc622b9c52e
         sig: DsN9tTExKbIJYrg4Pk7lGlfA4421XHWWJS+rbDiseD64yHIYDqKnjPIPX4FK/twqEvxN8PKwyoWVxDxsgoUkDw==
     doze: 0.3.0
+  0.3.9:
+    protocol: 2
+    artifacts:
+      aarch64-apple-darwin:
+        url: https://github.com/doze-dev/doze-cloud/releases/download/aws/aws-plugin-0.3.9-aarch64-apple-darwin.tar.gz
+        sha256: 22506984bbe69c4f5fa4b8116e4c600401a3a08fea303adafe5158af723b9163
+        sig: aAKBHiUNaUEubB84sUut/YHofZ1qHrVDDq3gHNEIj37mFSKjDHn087KLnQNCa8iCrfZJzNTmMBG6shSjVDj0Dw==
+      aarch64-unknown-linux-gnu:
+        url: https://github.com/doze-dev/doze-cloud/releases/download/aws/aws-plugin-0.3.9-aarch64-unknown-linux-gnu.tar.gz
+        sha256: 5a62b36631add135cb50b3016088d2128af56c6f9456b93dea28a2342afb85a6
+        sig: UsKz1ubfTOxgaMuOrpRWL7NYuU8/OVyqMFlYpjdl0JRg4OADSVIyZDInVoZtbiXWcK1502FAtgy1Hm6jXQDeAw==
+      x86_64-unknown-linux-gnu:
+        url: https://github.com/doze-dev/doze-cloud/releases/download/aws/aws-plugin-0.3.9-x86_64-unknown-linux-gnu.tar.gz
+        sha256: 73092d342ed350956754487eeb314968c7363fb785bf9423b4bfcccccd77cca2
+        sig: 2ysGziMA4FCkF7Zx9FxS82yLtdoe2lIKgmNE0NvTycA/UdOfUteBcKJr+lQ95p19jVONUhYPikeYpniN5DWTCg==
+    doze: 0.3.0
   0.3.0:
     protocol: 2
     artifacts:
@@ -147,5 +163,5 @@ releases:
         sig: s1XAixeYANLSdraqCVb6oz//5EuehOSeCPo90YE++gR6HTZVInL9FIHgMSFBLSuzFq1K6ZH3GjD9Lk2rMpliCQ==
     doze: 0.3.0
 channels:
-  stable: 0.3.8
-signature: y7abM3QN6qGGHBR31f0eAUQBNR5pQgMALKSZCd3oCozqRhqfn4aB39IIho8T2KWghDkanKztZACRUMNM5nR0AQ==
+  stable: 0.3.9
+signature: 5eLWeMdlFFwT2rQX24NVRi6cD/d3N0uaKD5pzHzqTyfe6OYD/+/x4HzhdGCfVOeg298+qol0LHKMremmbXm5CQ==
