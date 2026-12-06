@@ -4,7 +4,7 @@ tagline: "Redis API on RocksDB — durable, low-RAM."
 category: database
 engine: kvrocks
 port: 6380
-example: "kvrocks \"store\" {\n  version  = 2\n  port     = 6380\n  workers  = 4\n  password = \"admin\"\n  settings = {\n    \"rocksdb.block_cache_size\" = \"256\"\n  }\n  namespace \"tenant_a\" {\n    token = \"tenant-a-token\"\n  }\n  namespace \"tenant_b\" {\n    token = \"tenant-b-token\"\n  }\n}\n"
+example: "module kvrocks \"store\" {\n  version  = 2\n  port     = 6380\n  workers  = 4\n  password = \"admin\"\n  settings = {\n    \"rocksdb.block_cache_size\" = \"256\"\n  }\n  namespace \"tenant_a\" {\n    token = \"tenant-a-token\"\n  }\n  namespace \"tenant_b\" {\n    token = \"tenant-b-token\"\n  }\n}\n"
 exampleLabel: store
 description: "A local Apache Kvrocks server: the Redis protocol backed by RocksDB on disk. Durable and memory-frugal — a drop-in Redis API when you want persistence without holding the dataset in RAM. Supports namespaces with per-namespace tokens."
 homepage: "https://github.com/doze-dev/doze-rs/tree/main/crates/doze-module-kvrocks"

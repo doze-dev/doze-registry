@@ -4,7 +4,7 @@ tagline: MySQL-compatible relational database
 category: database
 engine: mariadb
 port: 3306
-example: "mariadb \"app\" {\n  version       = \"11.4\"\n  character_set = \"utf8mb4\"\n\n  user \"app\" {\n    password = \"secret\"\n    host     = \"%\"\n  }\n  grant {\n    user       = \"app\"\n    privileges = [\"ALL PRIVILEGES\"]\n    database   = \"app\"\n  }\n}\n"
+example: "module mariadb \"app\" {\n  version       = \"11.4\"\n  character_set = \"utf8mb4\"\n\n  user \"app\" {\n    password = \"secret\"\n    host     = \"%\"\n  }\n  grant {\n    user       = \"app\"\n    privileges = [\"ALL PRIVILEGES\"]\n    database   = \"app\"\n  }\n}\n"
 exampleLabel: app
 description: "A local MariaDB server behind doze, with declared databases, users and grants kept as declared. The instance database is created for you; connect with DATABASE_URL."
 homepage: "https://mariadb.org"

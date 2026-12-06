@@ -4,7 +4,7 @@ tagline: "Single-node Kafka-protocol broker, no JVM."
 category: queue
 engine: kafka
 port: 9092
-example: "kafka \"events\" {\n  version = 4\n  port    = 9092\n\n  auto_create_topics = true\n  default_partitions = 1\n  retention          = \"168h\"\n\n  topic \"orders\" {\n    partitions = 3\n  }\n  topic \"payments\" {\n    partitions = 1\n    config = { \"cleanup.policy\" = \"compact\" }\n  }\n}\n"
+example: "module kafka \"events\" {\n  version = 4\n  port    = 9092\n\n  auto_create_topics = true\n  default_partitions = 1\n  retention          = \"168h\"\n\n  topic \"orders\" {\n    partitions = 3\n  }\n  topic \"payments\" {\n    partitions = 1\n    config = { \"cleanup.policy\" = \"compact\" }\n  }\n}\n"
 exampleLabel: events
 description: "A local, disk-backed broker that speaks the Kafka wire protocol well enough that unmodified clients (franz-go, librdkafka, kcat, Sarama, the Java client) connect and work. No JVM, no ZooKeeper, no KRaft: the engine is doze-kafka, the module binary itself, and `version` selects the Kafka major it stands for (1-4). Declared topics are created on boot and kept as declared; auto-create handles the rest."
 homepage: "https://github.com/doze-dev/doze-broker"

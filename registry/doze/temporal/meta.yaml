@@ -4,7 +4,7 @@ tagline: Durable workflow engine (local dev server)
 category: workflow
 engine: temporal
 port: 7233
-example: "temporal \"dev\" {\n  version = 1\n  port    = 7233\n  ui_port = 8233\n\n  search_attributes = {\n    CustomerId = \"Keyword\"\n  }\n\n  namespace \"orders\" {\n    retention = \"7d\"\n  }\n  namespace \"billing\" {}\n}\n"
+example: "module temporal \"dev\" {\n  version = 1\n  port    = 7233\n  ui_port = 8233\n\n  search_attributes = {\n    CustomerId = \"Keyword\"\n  }\n\n  namespace \"orders\" {\n    retention = \"7d\"\n  }\n  namespace \"billing\" {}\n}\n"
 exampleLabel: dev
 description: "A local Temporal dev server: a single pure-Go binary bundling the Temporal services, a SQLite store and the Web UI, with no JVM or Docker. Supervised and always on (workers long-poll it); connect via TEMPORAL_ADDRESS. Declared namespaces exist the moment it is ready."
 homepage: "https://temporal.io"

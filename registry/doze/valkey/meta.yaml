@@ -4,7 +4,7 @@ tagline: "In-memory cache, Redis-compatible."
 category: cache
 engine: valkey
 port: 6379
-example: "valkey \"cache\" {\n  version          = 9\n  port             = 6379\n  maxmemory        = \"256mb\"\n  maxmemory_policy = \"allkeys-lru\"\n  appendonly       = true\n  password         = \"cache\"\n  save             = \"900 1 300 10\"\n\n  settings = {\n    tcp-keepalive = \"60\"\n  }\n}\n"
+example: "module valkey \"cache\" {\n  version          = 9\n  port             = 6379\n  maxmemory        = \"256mb\"\n  maxmemory_policy = \"allkeys-lru\"\n  appendonly       = true\n  password         = \"cache\"\n  save             = \"900 1 300 10\"\n\n  settings = {\n    tcp-keepalive = \"60\"\n  }\n}\n"
 exampleLabel: cache
 description: "A local Valkey server — the open-source Redis fork. Speaks the Redis protocol, so any redis client works. Set a memory ceiling and an eviction policy and use it as a cache; doze boots it on first connect and reaps it when idle."
 homepage: "https://github.com/doze-dev/doze-rs/tree/main/crates/doze-module-valkey"

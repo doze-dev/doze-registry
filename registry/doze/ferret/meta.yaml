@@ -4,7 +4,7 @@ tagline: MongoDB-compatible database (FerretDB v2 over Postgres)
 category: database
 engine: ferret
 port: 27017
-example: "ferret \"shop\" {\n  version = \"2.7\"\n\n  database \"catalog\" {\n    collection \"products\" {\n      index {\n        keys   = { sku = 1 }\n        unique = true\n      }\n    }\n    collection \"orders\" {}\n  }\n}\n"
+example: "module ferret \"shop\" {\n  version = \"2.7\"\n\n  database \"catalog\" {\n    collection \"products\" {\n      index {\n        keys   = { sku = 1 }\n        unique = true\n      }\n    }\n    collection \"orders\" {}\n  }\n}\n"
 exampleLabel: shop
 description: "A MongoDB-wire database you connect to with any Mongo client. Under the hood it is FerretDB v2 fronting a private PostgreSQL with Microsoft's DocumentDB extension: no MongoDB server, no licence worries. Declared databases, collections, indexes and seed data are kept for you."
 homepage: "https://www.ferretdb.com"
