@@ -250,3 +250,16 @@ config:
         - name: tags
           type: map(string)
           desc: Tags.
+    - name: ses
+      desc: "How SES runs: the sandbox switch and the opt-in relay (a real copy through an SMTP server, to allowlisted recipients only)."
+      arguments:
+        - name: sandbox
+          type: bool
+          default: "false"
+          desc: "Act as an account in the SES sandbox: recipients must be verified (or the mailbox simulator), 200 messages a day."
+    - name: containers
+      desc: Which container engine container-image functions run on (its socket); doze-aws finds one itself when left out.
+      arguments:
+        - name: socket
+          type: string
+          desc: "The engine's socket (unix:///path or /path; ~ is your home). When left out, doze's built-in engine; from an older doze, or with none, DOCKER_HOST, then doze-containers' socket, then Docker Desktop's, OrbStack's, Colima's and Podman's."
