@@ -191,6 +191,27 @@ releases:
         sha256: b5a24c60890e1388fa59882d86532293c258523fc9f2d59651f712a074852b43
         sig: Y1vpn4zO4JvwMDzDDdW1nzGL3EclQ70ZMNmlRZ+HepfKay1Rv+T9SEmrcbsreIxENfnn0xxoF1856hPgCxOkCQ==
     doze: 0.3.0
+  0.2.9:
+    protocol: 2
+    engines:
+      - "1"
+      - "2"
+      - "3"
+      - "4"
+    artifacts:
+      aarch64-apple-darwin:
+        url: https://github.com/doze-dev/doze-broker/releases/download/kafka/kafka-plugin-0.2.9-aarch64-apple-darwin.tar.gz
+        sha256: e679bb0f6e0014bec85f570920050cffa3c36dbb9d3e11493a5790f896191b96
+        sig: EZ8t/Zhmk7dDp2a5C0TyNO9qXJ29K3LvR6699pi5lK9zDxIjMiQueFGI2qhy89/lJB3gGz72VWaqH+W7ScudCg==
+      aarch64-unknown-linux-gnu:
+        url: https://github.com/doze-dev/doze-broker/releases/download/kafka/kafka-plugin-0.2.9-aarch64-unknown-linux-gnu.tar.gz
+        sha256: f7a36170eb70256609b9ee37a72f589c259ce0ab64fe370be1e6e6e1990b10ce
+        sig: XAqLYzc4ht6Lo2kU1YvV9BHAZqY2Ypkn5CgclpiWQIpzOlqYwCT7XjcKZSUW0lgfJL3IpN0ReLX/ZKQH93IxCQ==
+      x86_64-unknown-linux-gnu:
+        url: https://github.com/doze-dev/doze-broker/releases/download/kafka/kafka-plugin-0.2.9-x86_64-unknown-linux-gnu.tar.gz
+        sha256: 40479636a5fe1580785ccc8897ddd9103a4ca08cdbb68db5d75516c02ded32f0
+        sig: qpyz/hE5XtXKm6xn7B3mtdtRTmYCdTLoo6p8DSsxGZ1Gaw7mbY3TfXZY3EgaqAhBImQlY6Hk6jqJ6THekZH+BA==
+    doze: 0.3.0
 channels:
-  stable: 0.2.8
-signature: qN22vZIyj0fw1THdNGxdowip6PFfwYaCpeS7DSty7Zaxvzp1TO1NXEvym/UcEI+3tF7niUyka+m71UTNGKwYAw==
+  stable: 0.2.9
+signature: 1KGkU4Rh8gExSrWGQvdXdeWh6R8BFOh++ReGkXQsAhYqGdPKD1PJo8Uw8TljDE9GgZTmSE0wD5CaaL2GM1I/BA==
