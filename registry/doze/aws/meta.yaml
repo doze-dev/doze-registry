@@ -208,7 +208,7 @@ config:
         - name: force
           type: bool
           default: "false"
-          desc: "Accepted for the Go module's blocks; the declared value is written whenever the declaration changes."
+          desc: "Accepted and has no effect: the declared value is written whenever the declaration changes."
         - name: tags
           type: map(string)
           desc: Tags.
@@ -229,7 +229,7 @@ config:
         - name: force
           type: bool
           default: "false"
-          desc: "Accepted for the Go module's blocks; the declared value is written whenever the declaration changes."
+          desc: "Accepted and has no effect: the declared value is written whenever the declaration changes."
         - name: tags
           type: map(string)
           desc: Tags.
