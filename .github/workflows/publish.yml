@@ -73,12 +73,16 @@ jobs:
             # name; doze's own v* releases live in doze-dev/doze).
             known=$(find registry/doze -mindepth 1 -maxdepth 1 -type d -exec basename {} \;)
             released=$(gh release list -R doze-dev/doze-rs --limit 200 --json tagName --jq '.[].tagName' | grep -E '^[a-z][a-z0-9-]*$' || true)
+            # Every withdrawn version (withdrawn.yaml), one "doze/<name> <version>" a line.
+            withdrawn=$(node --input-type=module -e "import { loadWithdrawn } from './scripts/lib.mjs'; for (const [m, vs] of loadWithdrawn().byModule) for (const v of vs) console.log(m + ' ' + v);")
             names=""
             for name in $(printf '%s\n%s\n' "$known" "$released" | grep -v '^$' | sort -u); do
               src=doze-dev/doze-rs
               [ -f "registry/doze/$name/source" ] && src=$(cat "registry/doze/$name/source")
               curl -sfL "https://github.com/$src/releases/download/$name/index.yaml" -o /tmp/release.yaml || continue
               for v in $(yq '.releases | keys | .[]' /tmp/release.yaml); do
+                # A withdrawn version is not new: it may never be signed again.
+                if printf '%s\n' "$withdrawn" | grep -qxF "doze/$name $v"; then continue; fi
                 if [ ! -f "registry/doze/$name/index.yaml" ] || ! yq -e ".releases.\"$v\"" "registry/doze/$name/index.yaml" >/dev/null 2>&1; then
                   names="$names $name"
                   break

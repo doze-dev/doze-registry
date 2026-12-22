@@ -67,3 +67,10 @@ withdrawn:
       Every Go-built module was withdrawn (the owner's call): the registry is
       rebuilt from scratch with the Rust modules from doze-rs, and the Go
       doze-modules repo these downloads came from is deleted.
+  - module: doze/ferret
+    date: 2026-12-23
+    versions: ["0.3.0"]
+    reason: >-
+      The ferret module is removed from doze (the owner's call): it was little
+      used, and FerretDB's own project is no longer maintained in the open as
+      far as the owner can tell. No ferret module is built or released any more.

@@ -24,7 +24,7 @@ const OFFICIAL = new Set(['doze']);
 // doze-binaries' index: the module plugin is pure Go and says nothing about
 // where the engine runs (mariadb publishes x86_64-linux only). Embedded engines
 // (kafka, aws) and any lookup failure fall back to the plugin's triples.
-const BACKENDS = { postgres: ['postgres'], valkey: ['valkey'], kvrocks: ['kvrocks'], mariadb: ['mariadb'], temporal: ['temporal'], ferret: ['ferretdb', 'documentdb'] };
+const BACKENDS = { postgres: ['postgres'], valkey: ['valkey'], kvrocks: ['kvrocks'], mariadb: ['mariadb'], temporal: ['temporal'] };
 
 async function enginePlatforms(name, pluginTriples) {
 	const recipes = BACKENDS[name];
