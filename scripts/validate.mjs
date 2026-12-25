@@ -10,6 +10,7 @@ import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { publicKeyObject, verify, verifyIndex, sha256Hex, loadKeys, parseYaml, eachArtifact, RAW_PUBKEY_BYTES, SCHEMA, history, loadWithdrawn } from './lib.mjs';
 import { loadInstead } from './instead.mjs';
+import { FILE as LATEST, older, problems as latestProblems } from './latest.mjs';
 
 const remote = process.argv.includes('--remote');
 // --against=<git ref> also checks that nothing published at ref was dropped or
@@ -126,6 +127,20 @@ for (const ns of namespaces) {
 	}
 }
 
+// latest.yaml, once a doze release was announced: doze believes it only with a good signature.
+if (existsSync(LATEST)) {
+	try {
+		const doc = parseYaml(readFileSync(LATEST, 'utf8'));
+		for (const p of latestProblems(doc, publicKeyObject(loadKeys(`${root}/doze/keys.json`).key))) fail(`${LATEST}: ${p}`);
+		const was = against && latestAt(against);
+		if (was && older(doc.version, was)) fail(`${LATEST}: ${doc.version} is older than ${was}, which people were told of`);
+	} catch (e) {
+		fail(`${LATEST}: ${e.message}`);
+	}
+} else if (against && latestAt(against)) {
+	fail(`${LATEST} is gone`);
+}
+
 if (against) checkHistory(against);
 if (remote) await checkRemote(namespaces);
 
@@ -160,6 +175,12 @@ async function checkRemote(namespaces) {
 			}
 		}
 	}
+}
+
+// The version latest.yaml named at ref, or null when there was no such file.
+function latestAt(ref) {
+	const listed = execFileSync('git', ['ls-tree', '--name-only', ref, LATEST], { encoding: 'utf8' }).trim();
+	return listed ? parseYaml(execFileSync('git', ['show', `${ref}:${LATEST}`], { encoding: 'utf8' })).version : null;
 }
 
 function dirsIn(p) {

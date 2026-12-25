@@ -33,9 +33,10 @@ compatible with; modules and containers are parts of the platform.
 | `scripts/lib.mjs` | the signing scheme, the history check, the withdrawals |
 | `scripts/validate.mjs`, `build.mjs` | the gate; what assembles `dist/` (with `index.json`, `_headers`, `_redirects`) |
 | `scripts/publish.mjs`, `sign.mjs`, `keygen.mjs` | sign a whole release; sign one artifact; make a namespace keypair |
+| `latest.yaml`, `scripts/latest.mjs` | the newest doze, signed: what `doze` looks up once a day. Written by the workflow `announce`, run by hand after a doze release is out |
 | `scripts/conformance-check.mjs` | the signing scheme against `scripts/testdata/conformance/fixture.json` |
 | `scripts/domain-check.sh` | checks the public hosts from the outside (read-only) |
-| `.github/workflows` | `validate.yml`, `publish.yml`, `deploy.yml` |
+| `.github/workflows` | `validate.yml`, `publish.yml`, `announce.yml`, `deploy.yml` |
 
 ## Build and check
 

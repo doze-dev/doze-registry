@@ -41,6 +41,7 @@ registry.doze-dev.com/<namespace>/keys.json
 registry.doze-dev.com/<namespace>/<name>/index.yaml
 registry.doze-dev.com/<namespace>/<name>/meta.yaml   # docs for `doze modules docs`
 registry.doze-dev.com/index.json                     # generated machine catalog
+registry.doze-dev.com/latest.yaml                    # the newest doze, signed (after the first `announce`)
 ```
 
 - `_headers`: `text/yaml; charset=utf-8` for the YAML, `application/json;
