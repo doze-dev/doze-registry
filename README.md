@@ -29,7 +29,7 @@ registry/
     <name>/
       index.yaml               # schema-1 module index: releases + channels, signed
       meta.yaml                # docs prose (from the module's --describe, by doze-module-release)
-      source                   # owner/repo whose release it is signed from (doze-dev/doze-rs)
+      source                   # owner/repo whose release it is signed from (doze-dev/doze-broker)
 ```
 
 Served (Cloudflare Pages, static files only, no Functions). `bun run build`
@@ -65,16 +65,16 @@ schema: 1
 module: kafka
 namespace: doze
 releases:
-  "0.2.0":
-    protocol: 2                     # doze module protocol this binary speaks (the Rust doze: 2)
+  "0.2.9":
+    protocol: 2                     # doze module protocol this binary speaks
     engines: ["1", "2", "3", "4"]   # engine majors it supports (absent = versionless)
     artifacts:
       aarch64-apple-darwin:
-        url: https://github.com/doze-dev/doze-rs/releases/download/kafka/kafka-plugin-0.2.0-aarch64-apple-darwin.tar.gz
+        url: https://github.com/doze-dev/doze-broker/releases/download/kafka/kafka-plugin-0.2.9-aarch64-apple-darwin.tar.gz
         sha256: <hex>
         sig: <base64 ed25519 over the hex sha256>
 channels:
-  stable: "0.2.0"                   # the head a fresh resolve prefers
+  stable: "0.2.9"                   # the head a fresh resolve prefers
 signature: <base64 ed25519 over the canonical index payload>
 ```
 
@@ -103,10 +103,8 @@ For each source doze:
    in `doze.lock` — the developer never names a module version. `doze modules upgrade`
    moves the pin; an unsupported declared engine version fails with that exact command.
 
-`<base>` is `https://registry.doze-dev.com`, compiled into doze (`RegistryBase` in
-`internal/modules/modules.go`) together with the registry key (`RegistryKey`); doze 0.2
-has no override. doze 0.1 builds used `https://doze.nerdmenot.in/registry` and read
-`DOZE_MODULES_MIRROR`.
+`<base>` is `https://registry.doze-dev.com`, compiled into doze together with the registry's key; there is no
+override.
 
 ## Publishing a module
 
@@ -126,7 +124,7 @@ has no override. doze 0.1 builds used `https://doze.nerdmenot.in/registry` and r
    secret (it's gitignored) — store it in a vault / CI secret. It is the only thing that
    can sign for your namespace.
 
-2. **Per release** — build the schema-1 release layout with `doze-module-release` (doze-rs),
+2. **Per release** — build the schema-1 release layout with `doze-module-release` (doze-dev/doze),
    upload the archives (e.g. to a GitHub release), then sign the whole release
    into the registry:
    ```sh
@@ -141,16 +139,15 @@ has no override. doze 0.1 builds used `https://doze.nerdmenot.in/registry` and r
 
 ## Protocols and withdrawn versions
 
-Every module is the Rust build from doze-rs and speaks module protocol 2. A doze selects only
-releases whose protocol is its own (the Go doze: `r.Protocol == dozeplugin.ProtocolVersion`), so
-the Go doze (protocol 1) never picks a protocol-2 release; it says no release fits instead.
+Every module speaks module protocol 2: kafka comes from doze-dev/doze-broker, aws from
+doze-dev/doze-cloud. A doze selects only releases whose protocol is its own, so doze 0.1 (protocol 1)
+never picks one of them; it says that no release fits instead.
 
-The Go-built modules (protocol 1) were withdrawn on 2026-11-18. `withdrawn.yaml` lists each one
+The modules of doze 0.1 (protocol 1) were withdrawn on 2026-11-18. `withdrawn.yaml` lists each one
 with the versions it took out. A withdrawal covers those versions, not the name: `validate` and
 `publish` refuse a withdrawn version anywhere, and once the module is back every new version is
-append-only as usual. Each Rust module starts above
-every withdrawn version of its own: 0.3.0 for aws (Go reached 0.2.0), 0.2.0 for kafka (Go
-reached 0.1.2).
+append-only as usual, and starts above the
+withdrawn ones: 0.3.0 for aws, 0.2.0 for kafka.
 
 ## Modules that are gone
 
@@ -174,8 +171,8 @@ while a module that is gone has no such entry. What a doze that still has the bl
 The **authoritative** path is fully automated and needs no human key handling:
 
 ```
-doze-rs tag module/<name>/v<x> → modules-release.yml runs the acceptance on every target, builds,
-                  uploads the rolling release <name> in doze-rs (index.yaml + archives + meta.yaml)
+tag module/<name>/v<x> in the module's repository → modules-release.yml runs the acceptance on every target, builds,
+                  uploads the rolling release <name> there (index.yaml + archives + meta.yaml)
                   → this repo's publish workflow finds it (hourly schedule, or a manual
                     `gh workflow run publish.yml -f modules="<name>"`) and signs it (DOZE_SIGNING_KEY)
                   → validate + validate:remote gate → bot commits → deploy to Pages
