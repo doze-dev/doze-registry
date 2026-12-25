@@ -7,44 +7,21 @@
 //      <ns>/keys.json, <ns>/<name>/index.yaml, <ns>/<name>/meta.yaml
 // 3. generate dist/index.json, the catalog `doze modules search` and the init
 //    wizard read (module version, protocol and engine support from the SIGNED
-//    index's stable release; the engine platforms from doze-binaries);
-// 4. write dist/_headers (content types, caching, nosniff) and dist/_redirects
-//    (every non-data path goes to its page on the website).
+//    index's stable release);
+// 4. write a page for each module that is gone, saying what to run instead
+//    (withdrawn.yaml, scripts/instead.mjs);
+// 5. write dist/_headers (content types, caching, nosniff) and dist/_redirects
+//    (every other path goes to the website).
 //
-// No Functions, no HTML. Run with node or bun: `bun run build`.
+// No Functions. Run with node or bun: `bun run build`.
 import { cpSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { publicKeyObject, verify, verifyIndex, loadKeys, parseYaml, eachArtifact } from './lib.mjs';
+import { loadInstead, page } from './instead.mjs';
 
 const OUT = 'dist';
 const SITE = 'https://doze-dev.com';
 const OFFICIAL = new Set(['doze']);
-
-// backendInfo resolves the platforms the ENGINE backend is published for, from
-// doze-binaries' index: the module plugin is pure Go and says nothing about
-// where the engine runs (mariadb publishes x86_64-linux only). Embedded engines
-// (kafka, aws) and any lookup failure fall back to the plugin's triples.
-const BACKENDS = { postgres: ['postgres'], valkey: ['valkey'], kvrocks: ['kvrocks'], mariadb: ['mariadb'], temporal: ['temporal'] };
-
-async function enginePlatforms(name, pluginTriples) {
-	const recipes = BACKENDS[name];
-	if (!recipes) return pluginTriples;
-	try {
-		let plats = null;
-		for (const recipe of recipes) {
-			const res = await fetch(`https://github.com/doze-dev/doze-binaries/releases/download/${recipe}/index.yaml`, { redirect: 'follow' });
-			if (!res.ok) throw new Error(`${recipe}: ${res.status}`);
-			const e = parseYaml(await res.text())?.engines?.[recipe];
-			const triples = new Set();
-			for (const art of Object.values(e?.artifacts || {})) for (const t of Object.keys(art || {})) triples.add(t);
-			plats = plats ? new Set([...plats].filter((t) => triples.has(t))) : triples;
-		}
-		return plats && plats.size ? [...plats].sort() : pluginTriples;
-	} catch (e) {
-		console.warn(`  ! ${name}: backend lookup failed (${e.message}); using the plugin's platforms`);
-		return pluginTriples;
-	}
-}
 
 // 1. Validate signatures.
 execFileSync(process.execPath, ['scripts/validate.mjs'], { stdio: 'inherit' });
@@ -95,7 +72,7 @@ for (const ns of dirs('registry')) {
 			engineVersions: engines.length ? engines : null,
 			port: meta.port || null,
 			label: meta.exampleLabel || name,
-			platforms: await enginePlatforms(name, [...triples].sort()), // where the ENGINE runs
+			platforms: [...triples].sort(),
 			signed,
 			versions, // every published release, newest first
 		};
@@ -103,7 +80,14 @@ for (const ns of dirs('registry')) {
 }
 writeFileSync(`${OUT}/index.json`, JSON.stringify(catalog, null, 2) + '\n');
 
-// 4a. _headers. Pages already types .yaml and .json; the rules make it explicit
+// 4. The pages of the modules that are gone.
+const { gone } = loadInstead();
+for (const m of gone) {
+	mkdirSync(`${OUT}/${m.ns}/${m.name}`, { recursive: true });
+	writeFileSync(`${OUT}/${m.ns}/${m.name}/index.html`, page(m));
+}
+
+// 5a. _headers. Pages already types .yaml and .json; the rules make it explicit
 // and set caching. Everything here can change on a publish (the archives, the
 // only immutable bytes, live on GitHub Releases), so TTLs are short: a minute
 // for the indexes doze resolves from, longer for docs and the key.
@@ -121,14 +105,19 @@ writeFileSync(
 	].join('\n'),
 );
 
-const data = served().sort();
+const data = served().filter((p) => !p.endsWith('/index.html')).sort();
 
-// 4b. _redirects. On Pages a matching rule wins over a static file, so every data
+// 5b. _redirects. On Pages a matching rule wins over a static file, so every data
 // file comes first as a 200 rule to itself (served as is). /registry/* is the old
 // prefix (doze 0.1 read data under it): it drops the prefix. Anything else a person
 // lands on goes to the website, which has no registry pages since 2026-11-18 (the
 // registry is being rebuilt from scratch).
 const lines = data.map((p) => `${p}  ${p}  200`);
+// A module that is gone: its page, and every other path of it (its index too) goes there.
+for (const { ns, name } of gone) {
+	const at = `/${ns}/${name}/`;
+	lines.push(`${at}  ${at}  200`, `/${ns}/${name}  ${at}  302`, `${at}*  ${at}  302`);
+}
 lines.push(
 	`/registry            / 301`,
 	`/registry/*          /:splat 301`,
