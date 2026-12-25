@@ -5,7 +5,7 @@
 
 The signed module registry for [doze](https://github.com/doze-dev/doze): the data and
 the publishing, nothing to browse. It holds the **discovery layer** — tiny, signed
-text files that tell doze where each engine module lives and let it verify the module
+text files that tell doze where each module lives and let it verify the module
 is authentic — and the tooling and workflows that sign releases into it. The files are
 deployed as plain static files to **Cloudflare Pages** (project `doze-registry`) and
 served at the root of `registry.doze-dev.com`, which only the `doze` CLI reads.
@@ -48,33 +48,32 @@ registry.doze-dev.com/index.json                     # generated machine catalog
   short caching (60 s for `index.yaml` and `index.json`, 5 min for `meta.yaml`,
   1 h for `keys.json`). Nothing here is immutable: the archives live on GitHub
   Releases.
-- `_redirects`: anything that is not a data file is a 301 to the website. `/` goes
-  to `https://doze-dev.com/registry/`, `/<ns>` to `…/registry/<ns>/`,
-  `/<ns>/<name>/…` to `…/registry/<ns>/<name>/…`, the old `/registry/…` prefix
-  drops the prefix (so `/registry/doze/postgres/index.yaml` still reaches the file),
-  and everything else goes to `…/registry/`. On Pages a rule beats a static file,
-  so each data file is listed first as a `200` rule to itself.
+- `_redirects`: each data file comes first as a `200` rule to itself (on Pages a
+  rule beats a static file). Every path of a module that is gone goes to its page at
+  `/<ns>/<name>/` (below). The old `/registry/…` prefix drops itself (so
+  `/registry/doze/kafka/index.yaml` still reaches the file), and anything else is a
+  301 to `https://doze-dev.com/`.
 
 `index.yaml` is the schema-1 module index (`doze-sdk/modindex`). It versions the
 **module** (the plugin binary) — a separate axis from the **engine** version a
-user declares (`version = 18`) — and states, per release, which engine majors
+user declares (`version = 4`) — and states, per release, which engine majors
 the release supports and which doze plugin protocol it speaks:
 
 ```yaml
 schema: 1
-module: valkey
+module: kafka
 namespace: doze
 releases:
-  "0.3.0":
+  "0.2.0":
     protocol: 2                     # doze module protocol this binary speaks (the Rust doze: 2)
-    engines: ["8", "9"]             # engine majors it supports (absent = versionless)
+    engines: ["1", "2", "3", "4"]   # engine majors it supports (absent = versionless)
     artifacts:
       aarch64-apple-darwin:
-        url: https://github.com/doze-dev/doze-rs/releases/download/valkey/valkey-plugin-0.3.0-aarch64-apple-darwin.tar.gz
+        url: https://github.com/doze-dev/doze-rs/releases/download/kafka/kafka-plugin-0.2.0-aarch64-apple-darwin.tar.gz
         sha256: <hex>
         sig: <base64 ed25519 over the hex sha256>
 channels:
-  stable: "0.3.0"                   # the head a fresh resolve prefers
+  stable: "0.2.0"                   # the head a fresh resolve prefers
 signature: <base64 ed25519 over the canonical index payload>
 ```
 
@@ -85,8 +84,8 @@ channel back.
 
 ## How doze consumes it
 
-A doze engine type resolves to the registry **source** `doze/<type>`: `module
-postgres "db" { version = 18 }` is the module `doze/postgres`. The engine version
+A module type resolves to the registry **source** `doze/<type>`: `module
+kafka "events" { version = 4 }` is the module `doze/kafka`. The engine version
 stays the block's own `version =`; the module release is chosen by doze and pinned
 in `doze.lock`.
 
@@ -149,8 +148,25 @@ The Go-built modules (protocol 1) were withdrawn on 2026-11-18. `withdrawn.yaml`
 with the versions it took out. A withdrawal covers those versions, not the name: `validate` and
 `publish` refuse a withdrawn version anywhere, and once the module is back every new version is
 append-only as usual. Each Rust module starts above
-every withdrawn version of its own: 0.3.0 for most (Go reached postgres 0.2.4, aws 0.2.0),
-0.2.0 for kafka (Go reached 0.1.2).
+every withdrawn version of its own: 0.3.0 for aws (Go reached 0.2.0), 0.2.0 for kafka (Go
+reached 0.1.2).
+
+## Modules that are gone
+
+`aws` and `kafka` are the modules there are. The database modules are gone: ferret since
+2026-12-23, and postgres, valkey, kvrocks, mariadb and temporal since 2026-12-25. doze runs those
+programs as containers: `doze add postgres` writes the block.
+
+`withdrawn.yaml` holds for each what to run instead, and the build makes a page of it
+(`scripts/instead.mjs`), at `registry.doze-dev.com/doze/postgres/` for example. `validate` fails
+while a module that is gone has no such entry. What a doze that still has the block meets:
+
+| doze | Meets |
+| --- | --- |
+| before the removal, the module on this machine | it runs as before; `doze modules verify` and `doze modules upgrade` fail: not in the registry |
+| before the removal, the module not on this machine | `doze up` stops: "module doze/postgres is not published in the registry" |
+| after the removal | `doze lint` and `doze up` stop at the block: "doze has no postgres module: postgres runs as a container", with what to write |
+| after the removal, a pin left in `doze.lock` | nothing: the pin is passed over |
 
 ## The publishing lifecycle (and provisional indexes)
 
@@ -170,9 +186,9 @@ has produced it:
 
 ```sh
 # sign a locally built doze-module-release dist against its future public URLs
-npm run publish doze/postgres -- \
-  --release-base file://$PWD/../doze-rs/dist/postgres \
-  --artifact-base https://github.com/doze-dev/doze-rs/releases/download/postgres
+npm run publish doze/kafka -- \
+  --release-base file://$PWD/../doze-broker/dist/kafka \
+  --artifact-base https://github.com/doze-dev/doze-broker/releases/download/kafka
 ```
 
 An index published this way is **provisional**: it is correctly signed and

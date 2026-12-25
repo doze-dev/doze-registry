@@ -9,6 +9,7 @@
 import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { publicKeyObject, verify, verifyIndex, sha256Hex, loadKeys, parseYaml, eachArtifact, RAW_PUBKEY_BYTES, SCHEMA, history, loadWithdrawn } from './lib.mjs';
+import { loadInstead } from './instead.mjs';
 
 const remote = process.argv.includes('--remote');
 // --against=<git ref> also checks that nothing published at ref was dropped or
@@ -18,6 +19,7 @@ const errors = [];
 const fail = (msg) => errors.push(msg);
 const withdrawn = loadWithdrawn();
 for (const p of withdrawn.problems) fail(p);
+for (const p of loadInstead().problems) fail(p);
 
 const root = 'registry';
 const namespaces = existsSync(root)

@@ -11,7 +11,7 @@ It is one of several repositories:
 
 | Repository | What |
 |---|---|
-| doze-dev/doze | the platform (CLI, app, daemon, engine modules) and the module SDK |
+| doze-dev/doze | the platform (CLI, app, daemon) and the module SDK |
 | doze-dev/doze-broker | the kafka module, binary `doze-kafka` |
 | doze-dev/doze-cloud | the aws module, binary `doze-aws` |
 | doze-dev/doze-containers | the container engine |
@@ -29,7 +29,7 @@ compatible with; modules and containers are parts of the platform.
 | `registry/doze/<name>/index.yaml` | the signed index: releases, artifacts (`url`, `sha256`, `sig`), channels |
 | `registry/doze/<name>/meta.yaml` | the module's docs prose, copied from its release |
 | `registry/doze/<name>/source` | `owner/repo` whose release the module is signed from |
-| `withdrawn.yaml` | versions taken out on purpose, each with a date and a reason |
+| `withdrawn.yaml` | versions taken out on purpose, each with a date and a reason; and what to run instead of a module that is gone |
 | `scripts/lib.mjs` | the signing scheme, the history check, the withdrawals |
 | `scripts/validate.mjs`, `build.mjs` | the gate; what assembles `dist/` (with `index.json`, `_headers`, `_redirects`) |
 | `scripts/publish.mjs`, `sign.mjs`, `keygen.mjs` | sign a whole release; sign one artifact; make a namespace keypair |
@@ -58,7 +58,8 @@ scripts/domain-check.sh                       # the live hosts; --pages for *.pa
   changed, and a signed index entry's URL is never changed: `doze.lock` files name those bytes, and a cold cache
   fetches them again. `validate --against` and `publish` both refuse it. Publish a higher version instead.
 - A withdrawn version never comes back. Taking something out needs an entry in `withdrawn.yaml` (module, date,
-  reason, versions); new versions of that module go above the withdrawn ones.
+  reason, versions); new versions of that module go above the withdrawn ones. A module taken out as a whole needs an
+  `instead` entry too: the build makes its page of it (`scripts/instead.mjs`).
 - Do not edit `index.yaml` by hand: any change breaks its signature. It is written by `publish.mjs` or `sign.mjs`.
 - Key operations (`keygen`, `sign`, `publish`) run under node. They self-test ed25519 at start and stop on a runtime
   that fails it; do not remove that test.

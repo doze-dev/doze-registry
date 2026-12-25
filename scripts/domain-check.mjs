@@ -24,9 +24,9 @@ const COMPILED_KEY = process.env.DOZE_REGISTRY_KEY || 'wC95e+48J4H5Em38vCj6YQuNj
 // Where canonical/og:url/sitemap URLs must point, whichever host serves the page.
 const CANON = 'https://doze-dev.com';
 // Every module the registry must serve. A catalog missing one fails. The Go-built modules were withdrawn on
-// 2026-11-18 (withdrawn.yaml keeps that record, by version); since 2026-11-21 these are the Rust modules from
-// doze-rs, aws and kafka included.
-const EXPECTED = (process.env.EXPECTED_MODULES || 'aws ferret kafka kvrocks mariadb postgres temporal valkey').split(/\s+/).filter(Boolean);
+// 2026-11-18 (withdrawn.yaml keeps that record, by version), and the database modules on 2026-12-25: they run as
+// containers.
+const EXPECTED = (process.env.EXPECTED_MODULES || 'aws kafka').split(/\s+/).filter(Boolean);
 // Paths on the site that docs, the app and the READMEs link to.
 const SITE_PATHS = ['/', '/docs/', '/docs/doze/start/install/', '/download/', '/changelog/'];
 // An old doze.nerdmenot.in docs path the website must still redirect.
