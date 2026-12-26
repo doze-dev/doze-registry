@@ -13,6 +13,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { publicKeyObject, verify, verifyIndex, parseYaml, sha256Hex, SCHEMA } from './lib.mjs';
+import { serialOf, unseal } from './seal.mjs';
 
 const args = new Set(process.argv.slice(2));
 const PAGES = args.has('--pages');
@@ -234,7 +235,8 @@ async function registry() {
 	const urls = [];
 	for (const name of [...new Set([...Object.keys(mods), ...EXPECTED])].sort()) {
 		const r = await get(`${REGISTRY}/doze/${name}/index.yaml`);
-		const body = r.status === 200 ? await r.text() : '';
+		const bytes = Buffer.from(r.status === 200 ? await r.arrayBuffer() : []);
+		const body = bytes.toString('utf8');
 		if (r.status !== 200 || isHTML(body)) { fail(g, `doze/${name}/index.yaml`, r.status === 200 ? 'served HTML, not the index' : why(r)); continue; }
 		let idx;
 		try { idx = parseYaml(body); } catch (e) { fail(g, `doze/${name}/index.yaml`, `does not parse: ${e.message}`); continue; }
@@ -242,6 +244,8 @@ async function registry() {
 		if (idx?.schema !== SCHEMA) problems.push(`schema ${idx?.schema}`);
 		if (idx?.module !== name || idx?.namespace !== 'doze') problems.push(`is ${idx?.namespace}/${idx?.module}`);
 		if (!verifyIndex(pub, idx)) problems.push('index signature does not verify');
+		if (unseal(pub, bytes) === null) problems.push('no good seal: a newer doze refuses it');
+		else if (!serialOf(idx)) problems.push(`serial ${idx?.serial}`);
 		const rels = idx?.releases ?? {};
 		for (const [ch, v] of Object.entries(idx?.channels ?? {})) if (!rels[v]) problems.push(`channel ${ch} → ${v}: no such release`);
 		if (!idx?.channels?.stable) problems.push('no stable channel');
@@ -257,7 +261,7 @@ async function registry() {
 			}
 		}
 		if (problems.length) fail(g, `doze/${name} index + signatures`, problems.join('; '));
-		else pass(g, `doze/${name} index + signatures`, `stable ${idx.channels.stable}, ${Object.keys(rels).length} releases, ${arts} artifacts signed; ${[...triples].sort().join(' ')}`);
+		else pass(g, `doze/${name} index + signatures`, `stable ${idx.channels.stable}, serial ${idx.serial}, ${Object.keys(rels).length} releases, ${arts} artifacts signed; ${[...triples].sort().join(' ')}`);
 	}
 
 	// Every artifact URL resolves (HEAD, following redirects); --deep downloads

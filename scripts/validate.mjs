@@ -1,6 +1,8 @@
 // validate — verify the registry is well-formed and every artifact is correctly
-// signed by its namespace's publisher key. This is exactly what the doze client
-// enforces, so a green validate means clients will accept the registry.
+// signed by its namespace's publisher key: what doze asks for, the older ones and
+// the newer, and more. One exception: an index that never had a seal gets a notice
+// here and not an error, because only the publish workflow can make one. doze
+// refuses such an index.
 //
 //   npm run validate            offline: structure + signatures (runtime-agnostic)
 //   npm run validate:remote     also fetch each archive and re-check SHA256
@@ -8,19 +10,24 @@
 // Exits non-zero on the first failure class found (CI gate).
 import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { publicKeyObject, verify, verifyIndex, sha256Hex, loadKeys, parseYaml, eachArtifact, RAW_PUBKEY_BYTES, SCHEMA, history, loadWithdrawn } from './lib.mjs';
+import { publicKeyObject, verify, verifyIndex, sha256Hex, loadKeys, parseYaml, eachArtifact, RAW_PUBKEY_BYTES, SCHEMA, SHA256, history, loadWithdrawn, older } from './lib.mjs';
+import { isSealed, serialOf, serialTime, unseal } from './seal.mjs';
 import { loadInstead } from './instead.mjs';
-import { FILE as LATEST, older, problems as latestProblems } from './latest.mjs';
+import { FILE as LATEST, problems as latestProblems } from './latest.mjs';
 
 const remote = process.argv.includes('--remote');
 // --against=<git ref> also checks that nothing published at ref was dropped or
-// changed (lib.mjs history): CI passes the commit before the change.
+// changed (lib.mjs history), that a changed index has a higher serial, that none
+// lost its seal, that no `stable` went back and no withdrawn version came back: CI
+// passes the commit before the change.
 const against = process.argv.find((a) => a.startsWith('--against='))?.slice('--against='.length);
 const errors = [];
 const fail = (msg) => errors.push(msg);
 const withdrawn = loadWithdrawn();
 for (const p of withdrawn.problems) fail(p);
 for (const p of loadInstead().problems) fail(p);
+// The withdrawn versions that an index still has, as [module, version].
+const toGo = [];
 
 const root = 'registry';
 const namespaces = existsSync(root)
@@ -59,9 +66,10 @@ for (const ns of namespaces) {
 			continue;
 		}
 		nModules++;
+		const file = readFileSync(idxPath);
 		let idx;
 		try {
-			idx = parseYaml(readFileSync(idxPath, 'utf8'));
+			idx = parseYaml(file.toString('utf8'));
 		} catch (e) {
 			fail(`${idxPath}: ${e.message}`);
 			continue;
@@ -79,7 +87,7 @@ for (const ns of namespaces) {
 		const gone = withdrawn.byModule.get(`${ns}/${name}`);
 		for (const [version, rel] of releases) {
 			const where = `${ns}/${name} ${version}`;
-			if (gone?.has(version)) fail(`${where}: was withdrawn (withdrawn.yaml) and may not be published again; publish a new version`);
+			if (gone?.has(version)) toGo.push([`${ns}/${name}`, version]);
 			if (!/^\d+(\.\d+)*$/.test(version)) fail(`${where}: release version is not a dotted number`);
 			if (!Number.isInteger(rel?.protocol) || rel.protocol < 1) {
 				fail(`${where}: missing/invalid plugin protocol`);
@@ -101,11 +109,19 @@ for (const ns of namespaces) {
 		if (!idx.signature) fail(`${ns}/${name}: index is unsigned (no signature field)`);
 		else if (!verifyIndex(pub, idx)) fail(`${ns}/${name}: index signature does not match ${ns}'s publisher key`);
 
+		// The seal, over every byte of the file: what a newer doze checks.
+		if (isSealed(file)) {
+			if (unseal(pub, file) === null) fail(`${ns}/${name}: the index was changed after it was sealed, or sealed with another key`);
+			if (!serialOf(idx)) fail(`${ns}/${name}: serial "${idx.serial}" is not a time as YYYYMMDDhhmmss`);
+			else if (serialTime(idx.serial) > Date.now() + 86_400_000) fail(`${ns}/${name}: serial ${idx.serial} is in the future: the clock of whatever signed it was wrong`);
+		} else if (idx.seal !== undefined || idx.serial !== undefined) fail(`${ns}/${name}: the seal is not the last line of the index`);
+		else console.log(`! ${ns}/${name}: no seal yet, so a newer doze refuses it; run the workflow publish`);
+
 		for (const { version, triple, art } of eachArtifact(idx)) {
 			nArtifacts++;
 			const where = `${ns}/${name} ${version} ${triple}`;
 			if (!art?.url) fail(`${where}: missing url`);
-			if (!art?.sha256) fail(`${where}: missing sha256`);
+			if (!SHA256.test(String(art?.sha256).toLowerCase())) fail(`${where}: sha256 is not a SHA-256`);
 			if (!art?.sig) fail(`${where}: unsigned (no sig)`);
 			else if (art?.sha256 && !verify(pub, art.sha256.toLowerCase(), art.sig)) {
 				fail(`${where}: signature does not match ${ns}'s publisher key`);
@@ -141,6 +157,11 @@ if (existsSync(LATEST)) {
 	fail(`${LATEST} is gone`);
 }
 
+for (const [name, version] of toGo) {
+	// Only the workflow can take a version out, so it is still there in the pull request that withdraws it.
+	if (against && !releasesAt(against, name)?.[version]) fail(`${name} ${version}: was withdrawn (withdrawn.yaml) and may not be published again; publish a new version`);
+	else console.log(`! ${name} ${version}: withdrawn, and still here; run the workflow publish, which takes it out`);
+}
 if (against) checkHistory(against);
 if (remote) await checkRemote(namespaces);
 
@@ -183,13 +204,24 @@ function latestAt(ref) {
 	return listed ? parseYaml(execFileSync('git', ['show', `${ref}:${LATEST}`], { encoding: 'utf8' })).version : null;
 }
 
+// The releases of a module's index at ref; undefined when it had none.
+function releasesAt(ref, name) {
+	try {
+		return parseYaml(execFileSync('git', ['show', `${ref}:${root}/${name}/index.yaml`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })).releases;
+	} catch {
+		return undefined;
+	}
+}
+
 function dirsIn(p) {
 	if (!existsSync(p) || !statSync(p).isDirectory()) return [];
 	return readdirSync(p, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
 }
 
 // checkHistory fails when anything published at ref was dropped or changed:
-// an artifact, a release, a whole module or namespace. Every index that
+// an artifact, a release, a whole module or namespace, a seal. An index that
+// differs at all needs a higher serial, or doze refuses it wherever it saw the
+// one at ref: an index put back from git's history is caught here. Every index that
 // existed at ref is checked, so deleting a directory is caught too. A module
 // that did not exist at ref is new, and fine. A ref that can't be resolved is
 // an error: a missing base must never switch the check off. withdrawn.yaml
@@ -209,13 +241,22 @@ function checkHistory(ref) {
 	for (const path of published) {
 		const name = path.slice(root.length + 1, -'/index.yaml'.length);
 		const gone = withdrawn.byModule.get(name) ?? new Set();
-		const before = parseYaml(git(['show', `${ref}:${path}`]));
+		const was = git(['show', `${ref}:${path}`]);
+		const before = parseYaml(was);
 		if (!existsSync(path)) {
 			const kept = Object.keys(before?.releases ?? {}).filter((v) => !gone.has(v));
 			if (kept.length) fail(`${name}: was published at ${ref} and its index is gone (${kept.join(', ')} not withdrawn in withdrawn.yaml)`);
 			continue;
 		}
-		const { carried, changed } = history(before, parseYaml(readFileSync(path, 'utf8')));
+		const is = readFileSync(path, 'utf8');
+		const after = parseYaml(is);
+		if (isSealed(was) && !isSealed(is)) fail(`${name}: its index had a seal and has none now`);
+		else if (was !== is && serialOf(before) && serialOf(after) <= serialOf(before)) {
+			fail(`${name}: its index changed, and its serial went from ${serialOf(before)} to ${serialOf(after)}: doze refuses that. docs/releasing.md says how to go back to an older index`);
+		}
+		const [stableWas, stableIs] = [before?.channels?.stable, after?.channels?.stable];
+		if (stableWas && !gone.has(stableWas) && older(stableIs ?? '0', stableWas)) fail(`${name}: stable went from ${stableWas} back to ${stableIs ?? 'none'}, and ${stableWas} is not withdrawn in withdrawn.yaml`);
+		const { carried, changed } = history(before, after);
 		for (const c of carried) if (!gone.has(c.version)) fail(`${name}: ${c.version} ${c.triple} was published and is gone`);
 		for (const c of changed) fail(`${name}: ${c}`);
 	}
