@@ -11,12 +11,13 @@ what those leave out.
 - Print, copy or ask for a secret's value, or commit one. `*.secret.key` is ignored by git.
 - Start `publish.yml`, `announce.yml` or `deploy.yml`, or merge: each changes what every doze reads. A person does
   that.
+- Change a byte of a sealed index, its line endings included, or put an older one back: doze refuses both.
 - Give a withdrawn version's number to anything, or remove an entry from `withdrawn.yaml`.
 
 ## Checking
 
-- Before a push: `bun scripts/validate.mjs --against=origin/main`, `bun run test:conformance`, `bun run test:latest` and
-  `bun run build`. CI does not run the second.
+- Before a push: `bun scripts/validate.mjs --against=origin/main`, `bun run test:conformance`, `bun run test:latest`,
+  `bun run test:publish` and `bun run build`.
 - `bun run <script>` starts Node. `keygen`, `publish` and `latest` must run under it: some versions of bun derive a
   wrong public key from an ed25519 private key. The scripts test for that when they start. Keep that test.
 - The two jobs that sign install only `yaml`, at the version in `bun.lock` and without install scripts, and only the

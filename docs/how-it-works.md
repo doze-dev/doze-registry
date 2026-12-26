@@ -39,22 +39,39 @@ releases:
 channels:
   stable: 0.2.10                   # what a new project gets
 signature: dhq18h/F…
+serial: 20261226143005             # when it was signed, in UTC
+seal: bBn2c9Uj…
 ```
 
-## Two signatures
+## The signatures
 
-Both are ed25519, made with the same key.
+All are ed25519, made with the same key.
 
 - **`sig`, one for each file**, is over the file's SHA-256, written as lowercase hex. It covers what doze will run.
-- **`signature`, one for the index**, covers `module`, `namespace`, `releases` and `channels`: every address, checksum,
-  protocol and engine, and which version is stable. It is over the SHA-256 of those fields as JSON, with sorted keys, no
-  spaces and empty optional fields left out. `canonicalIndexPayload` in `scripts/lib.mjs` is the exact rule.
+- **`seal`, the last line of the index**, is over every byte of the file before that line. What is signed is the words
+  `doze index ` and the SHA-256 of those bytes, as lowercase hex. The words are there so that a checksum that a module's
+  release states can never pass for a seal. `scripts/seal.mjs` is the exact rule.
+- **`signature`, for the first dozes**, which do not know the seal. It covers `module`, `namespace`, `releases` and
+  `channels`, and not a release's `doze` or the `serial`. It is over the SHA-256 of those fields as JSON, with sorted
+  keys, no spaces and empty optional fields left out (`canonicalIndexPayload` in `scripts/lib.mjs`). Nothing can be
+  added to it: those dozes would refuse every index.
 
-The field `doze` is outside the signature. Somebody who changes it can make a doze pass over a version, and cannot make
-it run anything.
+The seal is over the bytes and not over fields, so a field added later is covered as well, also for a doze that does not
+know it. The other side of it is that a copy of an index has to be the same byte for byte. `.gitattributes` keeps git
+from changing the line endings.
 
-`latest.yaml` has one signature, made the same way with the same key, over `news`, `security` and `version`. doze
-ignores a file whose signature is wrong. The worst an old one can do is keep quiet about a newer doze.
+`latest.yaml` has one signature, made like `signature` with the same key, over `news`, `security` and `version`. doze
+ignores a file whose signature is wrong, and an old one that names an older doze than it has heard of.
+
+## The serial
+
+An old index has a good seal too. So each index has a serial that is higher than the last one's: the time it was signed,
+in UTC, as `YYYYMMDDhhmmss`. doze keeps the highest serial it has seen of each module, for each address of a registry,
+in `registry-seen` in its home folder. It does not choose a version from an index with a lower one.
+
+An index that says nothing new keeps its serial, so signing everything again changes no file. There is no date after
+which an index stops counting: a registry nobody touches for a year goes on working, and so does a machine with no
+network.
 
 doze has its own code for the same scheme. A file with a throwaway key and known signatures,
 `scripts/testdata/conformance/fixture.json`, is in both repositories, and each tests itself against it.
@@ -63,7 +80,8 @@ doze has its own code for the same scheme. A file with a throwaway key and known
 
 When a project needs a module that `doze.lock` does not name yet, doze:
 
-1. fetches `index.yaml` and checks its signature with the key built into doze;
+1. fetches `index.yaml`, checks its seal with the key built into doze, and refuses it if this machine has seen a higher
+   serial at that address;
 2. takes the stable version if this doze can run it and it has the engine that `doze.hcl` asks for, otherwise the
    newest version of which both are true;
 3. downloads the file for this system, and refuses it unless its SHA-256 is the one in the index and its own signature
@@ -72,7 +90,8 @@ When a project needs a module that `doze.lock` does not name yet, doze:
 
 From then on the lock decides. A new version here changes nothing for the project until somebody runs
 `doze modules upgrade`. If the machine already has the program, doze does not ask the registry at all. If it has to
-download it again, the file must match the lock's checksum as well as the signature.
+download it again, the file must match the lock's checksum as well as the signature. An older index will do for that,
+because the lock has already decided which file it is.
 
 This is what somebody sees when the index was changed after it was signed:
 
@@ -81,20 +100,26 @@ $ doze modules verify
 registry key ed25519 c02f…4b (built into this doze)
 ✗ kafka 0.2.10  the registry's index for kafka is refused: its signature does not match the registry key built into this doze
   0 of 1 verified on aarch64-apple-darwin
-error[DZ0502]: kafka: doze.lock does not match the signed registry
-  fix: doze modules upgrade kafka pins again from the index, or restore doze.lock from git
+error[DZ0202]: the registry's index for kafka is refused: its signature does not match the registry key built into this doze
+  from registry.doze-dev.com; nothing from it was used
+  fix: do not work around this: report it with doze bug
 ```
 
-So the host needs no trust. You can point doze at a copy with `DOZE_REGISTRY`, which takes an address or a folder, and
-the checks are the same.
+So the host cannot change anything. You can point doze at a copy with `DOZE_REGISTRY`, which takes an address or a
+folder, and the checks are the same. Each address and each folder has a serial of its own in `registry-seen`, so a copy
+may be behind the registry it was made from. A copy from before the seal is refused: make it again.
 
 ## What a signature does not tell you
 
 - **Who built the file.** The workflow signs the checksums that a module's release states. It does not build anything
   or compare the file with the source. Whoever can put files on the `kafka` release of doze-broker, or the `aws` release
   of doze-cloud, can get them signed.
-- **That the index is the newest.** An old index has a good signature too. A host that keeps serving one can hide a new
-  version. It cannot change what a version contains.
+- **That the index is the newest.** A host that serves the same old index to a machine that never saw a newer one can
+  hide what came after it, a security fix included, for as long as it goes on. The same is true of a doze home that is
+  new, or that came back from an old backup. Neither the host nor the age of the index gives it away: `serial` says when
+  it was signed, and you can compare that with this repository. The host cannot change what a version contains.
+- **That `meta.yaml`, `index.json` and `keys.json` are ours.** They are not signed. doze shows the first, looks for
+  names in the second, and runs nothing because of them.
 
 ## The key
 
@@ -102,8 +127,8 @@ The private key is in one place that this repository knows of: its GitHub Action
 not show a secret again once it is saved. The modules' repositories do not have it.
 
 doze trusts one key and has no list of revoked ones, so a new key means a new release of doze. An index has room for one
-signature. Once it is signed with a new key, every doze that is older refuses it, and can only run modules already on
-the machine.
+signature and one seal. Once it is signed with a new key, every doze that is older refuses it, and can only run modules
+already on the machine.
 
 - **If the key were lost**, nothing already published would break, because checking needs only the public key. No new
   version could be signed until a doze with a new key is out.

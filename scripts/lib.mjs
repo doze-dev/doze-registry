@@ -110,12 +110,16 @@ export function loadKeys(path) {
 export function parseYaml(text) {
 	return parse(text);
 }
+// doze refuses YAML anchors, so an object used twice is written twice.
 export function toYaml(obj) {
-	return stringify(obj, { lineWidth: 0 });
+	return stringify(obj, { lineWidth: 0, aliasDuplicateObjects: false });
 }
 
 // SCHEMA is the module index schema this registry serves, and the only one doze reads.
 export const SCHEMA = 1;
+
+// SHA256 is what an artifact's checksum looks like.
+export const SHA256 = /^[0-9a-f]{64}$/;
 
 // eachArtifact yields { version, triple, art, release } over a parsed schema-1
 // index.yaml (releases.<version>.artifacts.<triple>).
@@ -130,10 +134,10 @@ export function* eachArtifact(idx) {
 // canonicalIndexPayload renders the signed portion of a schema-1 index —
 // module, namespace, releases, channels — as canonical JSON: object keys sorted
 // at every level, no whitespace, empty optional fields omitted, sha256
-// lowercased. Byte for byte what doze makes of the same index (`payload` in its
-// registry/index.rs), so a signature made here verifies there. A release's
-// `doze` field is not in it: adding it would break the signature for every doze
-// that is out.
+// lowercased. The dozes from before the seal (seal.mjs) make the same bytes of the
+// same index and check this signature; a newer one checks the seal instead. A
+// release's `doze` field and the serial are not in it, and nothing can be added:
+// that would break the signature for every doze that is out.
 export function canonicalIndexPayload(idx) {
 	const releases = {};
 	for (const [v, r] of Object.entries(idx?.releases ?? {})) {
@@ -207,7 +211,7 @@ export function history(prev, next) {
 	for (const [version, rel] of Object.entries(prev?.releases ?? {})) {
 		const now = next?.releases?.[version];
 		if (!now) continue;
-		for (const key of ['protocol', 'engines']) {
+		for (const key of ['protocol', 'engines', 'doze']) {
 			const was = JSON.stringify(rel[key] ?? null);
 			const is = JSON.stringify(now[key] ?? null);
 			if (was !== is) changed.push(`${version}: ${key} was ${was}, now ${is}`);

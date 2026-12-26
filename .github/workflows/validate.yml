@@ -15,6 +15,8 @@ jobs:
       # Structure + every artifact's ed25519 signature against its namespace key.
       - run: bun run validate
       - run: bun run test:latest
+      - run: bun run test:conformance
+      - run: bun run test:publish
       # Nothing published may be dropped or changed: compare with the commit
       # before this change (the PR base, or the previous commit on main).
       - name: Published artifacts are kept, byte for byte

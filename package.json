@@ -11,6 +11,7 @@
     "publish": "node scripts/publish.mjs",
     "latest": "node scripts/latest.mjs",
     "test:latest": "node scripts/latest-check.mjs",
+    "test:publish": "node scripts/publish-check.mjs",
     "test:conformance": "bun scripts/conformance-check.mjs",
     "build": "node scripts/build.mjs",
     "deploy": "npm run build && wrangler pages deploy dist --project-name=doze-registry --branch=main",

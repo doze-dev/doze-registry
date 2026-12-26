@@ -10,10 +10,9 @@ and what its SHA-256 must be, and signs that. The result is a handful of small s
 `https://registry.doze-dev.com`:
 
 ```console
-$ curl -s https://registry.doze-dev.com/doze/kafka/index.yaml | tail -3
+$ curl -s https://registry.doze-dev.com/doze/kafka/index.yaml | grep -A1 channels:
 channels:
   stable: 0.2.10
-signature: dhq18h/Fz87ODrXu/VWPJ+CZF5f7Agcjsbgg2hmp3fRjnygJE6FNx47l+zBXV7pA/vbrIDCgOesBkZfGbX5wBA==
 ```
 
 The registry also has one file about doze itself: `latest.yaml`, which names the newest release. doze looks at it once a
@@ -54,7 +53,7 @@ $ bun run validate
 
 ## Read on
 
-- [How it works](docs/how-it-works.md): the files, the two signatures, what doze checks, and the key
+- [How it works](docs/how-it-works.md): the files, the signatures, what doze checks, and the key
 - [Releasing](docs/releasing.md): how a version gets in, how one is withdrawn, how a new doze is announced
 - [CONTRIBUTING.md](CONTRIBUTING.md): run it, test it, change it
 

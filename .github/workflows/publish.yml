@@ -32,6 +32,10 @@ on:
         description: 'Space-separated module names to (re)sign, or "all"'
         required: false
         default: all
+      new_serial:
+        description: 'Give them a new serial even when nothing is new: after an older index was online (docs/releasing.md)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -117,8 +121,11 @@ jobs:
           NAMES: ${{ steps.set.outputs.names }}
           VERSIONS: '${{ toJSON(github.event.client_payload.versions) }}'
           SOURCES: '${{ toJSON(github.event.client_payload.sources) }}'
+          NEW_SERIAL: ${{ inputs.new_serial }}
         run: |
           failed=""
+          again=""
+          [ "$NEW_SERIAL" != true ] || again=--new-serial
           for name in $NAMES; do
             expect=$(echo "${VERSIONS:-null}" | jq -r --arg n "$name" 'if type == "string" then fromjson else . end | .[$n]? // empty' 2>/dev/null || true)
             # Where the module's release lives (owner/repo): the dispatch's sources map,
@@ -131,7 +138,7 @@ jobs:
             echo "$src" > "registry/doze/$name/source"
             base=https://github.com/$src/releases/download/$name
             echo "::group::publish doze/$name ${expect:+(expect $expect)} ${src:+from $src}"
-            if ! node scripts/publish.mjs "doze/$name" ${expect:+--expect "$expect"} --release-base "$base"; then
+            if ! node scripts/publish.mjs "doze/$name" ${expect:+--expect "$expect"} --release-base "$base" $again; then
               # Put the module back as it was: a module new here leaves nothing behind.
               git checkout -- "registry/doze/$name" 2>/dev/null || true
               git clean -fdq -- "registry/doze/$name" 2>/dev/null || true

@@ -13,9 +13,9 @@ key.
    release's own `index.yaml` last, so a version is never listed before it can be downloaded.
 2. **`publish.yml` finds it.** This workflow runs on a schedule. It reads the index on each module's release and looks
    for a version the registry does not have.
-3. **It signs.** `scripts/publish.mjs` writes each file's full address, signs each checksum, then signs the index. It
-   refuses a version that was withdrawn, or one that is already published and now looks different. A version that the
-   release no longer lists is kept.
+3. **It signs.** `scripts/publish.mjs` writes each file's full address, signs each checksum, then signs the index and
+   seals the file with [a new serial](how-it-works.md#the-serial). It refuses a version that was withdrawn, or one
+   that is already published and now looks different. A version that the release no longer lists is kept.
 4. **It checks its own work.** Every signature is checked, the index is compared with the one before, and every file of
    every version is downloaded and its SHA-256 compared. If this fails, nothing is committed.
 5. **It commits to `main` and starts `deploy.yml`**, which puts the files online. Caches keep an index for a minute.
@@ -32,6 +32,24 @@ Without `modules` it signs all of them again, which changes nothing if there is 
 If one of two modules cannot be published, the other still is, and the run ends red and names the one that failed. "A
 published artifact changed" means that the module's repository built the same version twice. Release a higher version
 there.
+
+## When an older index went online
+
+After a mistake the registry may serve an older `index.yaml` than before: a commit was reverted, or an old deployment was
+put back in Cloudflare. Every doze that saw the newer one then refuses it, and says that it is older than one the machine
+has seen. Projects with a lock go on working, and new ones cannot start with that module.
+
+- **If the newer index was right**, put it back. Run `deploy.yml` if this repository still has it, and otherwise
+  `publish.yml`, which adds what the release has and gives it a new serial.
+- **If the older one is right**, it needs a new serial, above the one that was online:
+
+  ```sh
+  gh workflow run publish.yml -R doze-dev/doze-registry -f modules="kafka" -f new_serial=true
+  ```
+
+Nobody has to do anything on their machine. The serial is the time, so it is above every earlier one, also when this
+repository no longer knows what was online. `validate --against` refuses an index that changed without a higher serial,
+so a pull request that reverts one goes red.
 
 ## Going online
 
