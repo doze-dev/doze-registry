@@ -18,6 +18,7 @@ import { cpSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync, rea
 import { execFileSync } from 'node:child_process';
 import { publicKeyObject, verify, verifyIndex, loadKeys, parseYaml, eachArtifact } from './lib.mjs';
 import { loadInstead, page } from './instead.mjs';
+import { FILE as LATEST } from './latest.mjs';
 
 const OUT = 'dist';
 const SITE = 'https://doze-dev.com';
@@ -80,6 +81,9 @@ for (const ns of dirs('registry')) {
 }
 writeFileSync(`${OUT}/index.json`, JSON.stringify(catalog, null, 2) + '\n');
 
+// The newest doze (scripts/latest.mjs), once one was announced.
+if (existsSync(LATEST)) cpSync(LATEST, `${OUT}/${LATEST}`);
+
 // 4. The pages of the modules that are gone.
 const { gone } = loadInstead();
 for (const m of gone) {
@@ -99,6 +103,7 @@ writeFileSync(
 	[
 		'/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  Access-Control-Allow-Origin: *\n',
 		rule('/index.json', json, 'public, max-age=60, must-revalidate'),
+		rule(`/${LATEST}`, yaml, 'public, max-age=300'),
 		rule('/:ns/keys.json', json, 'public, max-age=3600'),
 		rule('/:ns/:name/index.yaml', yaml, 'public, max-age=60, must-revalidate'),
 		rule('/:ns/:name/meta.yaml', yaml, 'public, max-age=300'),
