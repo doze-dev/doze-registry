@@ -118,7 +118,7 @@ for (const ns of namespaces) {
 			try {
 				const meta = parseYaml(readFileSync(metaPath, 'utf8'));
 				if (meta?.versions !== undefined) {
-					fail(`${metaPath}: has a "versions" field — engine support belongs to the signed index (releases.<v>.engines); regenerate with \`dzm meta\``);
+					fail(`${metaPath}: has a "versions" field — engine support belongs to the signed index (releases.<v>.engines); doze-module-release writes the file without it`);
 				}
 			} catch (e) {
 				fail(`${metaPath}: ${e.message}`);

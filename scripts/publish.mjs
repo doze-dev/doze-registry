@@ -4,17 +4,16 @@
 //     npm run publish <namespace>/<name> -- [--release-base <url>] [--artifact-base <url>]
 //   (key operations run under node — see assertSigningRuntime in lib.mjs)
 //
-// --release-base sets where the release index.yaml is READ from (a file:// dzm
-// dist dir works); --artifact-base sets the URL prefix WRITTEN for relative
+// --release-base sets where the release index.yaml is READ from (a file://
+// folder that doze-module-release wrote works); --artifact-base sets the URL prefix WRITTEN for relative
 // artifact names (defaults to --release-base) — so a locally built release can
 // be signed against its canonical GitHub download URLs.
 //
-// Reads the module's schema-1 release index (default: the doze-rs GitHub
-// release for <name>, which doze-rs's modules-release.yml uploads), rewrites every artifact URL to an
-// absolute link, signs each artifact's SHA256 with the namespace key, and then
+// Reads the module's schema-1 release index from the GitHub release named
+// after it in the module's repository, rewrites every artifact URL to an absolute link, signs each artifact's SHA256 with the namespace key, and then
 // signs the index itself — the index signature covers the release metadata
-// (protocol, engine support, channels), so a compromised host can't lie about
-// compatibility or roll a channel back. Writes registry/<ns>/<name>/index.yaml.
+// (protocol, engine support, channels), so a compromised host can't change
+// them (it can still serve an older index, whose signature is good too). Writes registry/<ns>/<name>/index.yaml.
 //
 // It does NOT download the archives — it signs the SHA256 the release manifest
 // already published (built by our own CI). `validate --remote` is the gate: it
@@ -25,8 +24,8 @@ import { privateKeyObject, sign, signIndex, parseYaml, toYaml, eachArtifact, pub
 
 assertSigningRuntime();
 
-// Every module is built and released from doze-rs (its modules-release.yml): one rolling
-// release per module, tag = the module's name. The Go doze-modules repo is retired.
+// Used without --release-base: doze-dev/doze by its earlier name, which holds the versions from
+// before the modules had repositories of their own. publish.yml always passes --release-base.
 const DEFAULT_RELEASE_BASE = 'https://github.com/doze-dev/doze-rs/releases/download';
 
 const source = process.argv[2];
@@ -78,7 +77,7 @@ for (let attempt = 1; ; attempt++) {
 	await new Promise((r) => setTimeout(r, 10_000));
 }
 if (idx?.schema !== SCHEMA) {
-	console.error(`${manifestUrl}: not a schema-${SCHEMA} module index (got schema ${idx?.schema ?? 'none'}) — rebuild the release with a current dzm`);
+	console.error(`${manifestUrl}: not a schema-${SCHEMA} module index (got schema ${idx?.schema ?? 'none'}) — rebuild the release with a current doze-module-release`);
 	process.exit(1);
 }
 if (idx.module !== name) {
@@ -96,7 +95,7 @@ if (resurrected.length) {
 	console.error(`${manifestUrl}: ${resurrected.join(', ')} of ${source} ${resurrected.length > 1 ? 'were' : 'was'} withdrawn (withdrawn.yaml) and may not be published again; release a higher version`);
 	process.exit(1);
 }
-// The signer owns the namespace claim: whatever dzm stamped, the signed copy
+// The signer owns the namespace claim: whatever the release says, the signed copy
 // carries the namespace the key actually belongs to.
 idx.namespace = ns;
 
@@ -144,8 +143,8 @@ mkdirSync(dir, { recursive: true });
 writeFileSync(`${dir}/index.yaml`, toYaml(idx));
 console.log(`✓ published ${source}: ${signed} artifact(s) + index signed -> ${dir}/index.yaml`);
 
-// The release also ships a dzm-generated meta.yaml (docs prose, generated from
-// the driver's Describe()). Copy it in when present so the site can't drift
+// The release also ships a meta.yaml (the module's description, which
+// doze-module-release writes from what the module declares). Copy it in when present so the site can't drift
 // from the code; keep whatever is committed when the release has none.
 try {
 	const meta = await fetchText(`${releaseBase}/meta.yaml`, { optional: true });
@@ -157,7 +156,7 @@ try {
 	// best-effort only
 }
 
-// fetchText reads a URL, with a file:// shortcut so a local dzm dist dir can be
+// fetchText reads a URL, with a file:// shortcut so a local release folder can be
 // published/tested without a web server. With {optional}, a miss returns null
 // instead of exiting.
 async function fetchText(url, { optional = false } = {}) {

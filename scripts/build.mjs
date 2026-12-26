@@ -1,6 +1,6 @@
 // build — the static data host for registry.doze-dev.com (the `doze-registry`
-// Cloudflare Pages project). Nobody browses it: the `doze` CLI reads it, and the
-// website (https://doze-dev.com) has no registry pages since 2026-11-18.
+// Cloudflare Pages project). Nobody browses it: the `doze` CLI reads it, and people
+// read about the modules at https://doze-dev.com/registry.
 //
 // 1. validate (fails the build on a bad or unsigned artifact);
 // 2. copy the signed files to dist/ byte for byte:
@@ -113,10 +113,8 @@ writeFileSync(
 const data = served().filter((p) => !p.endsWith('/index.html')).sort();
 
 // 5b. _redirects. On Pages a matching rule wins over a static file, so every data
-// file comes first as a 200 rule to itself (served as is). /registry/* is the old
-// prefix (doze 0.1 read data under it): it drops the prefix. Anything else a person
-// lands on goes to the website, which has no registry pages since 2026-11-18 (the
-// registry is being rebuilt from scratch).
+// file comes first as a 200 rule to itself (served as is). /registry/* is an old
+// address: it drops the prefix. Anything else a person lands on goes to the website.
 const lines = data.map((p) => `${p}  ${p}  200`);
 // A module that is gone: its page, and every other path of it (its index too) goes there.
 for (const { ns, name } of gone) {

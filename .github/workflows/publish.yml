@@ -1,12 +1,11 @@
 # Sign + publish module releases into the signed registry.
 #
-# The registry PULLS. On a schedule it looks at each module's source release (the repo
-# in registry/doze/<name>/source, or doze-dev/doze-rs when there is none) and signs any
-# version the registry does not have yet. doze-rs's modules-release.yml uploads each
-# module, after its acceptance passed on every target, to a rolling release in doze-rs
-# whose tag is the module's name (index.yaml, meta.yaml, the archives); the schedule
-# also finds modules the registry has never had by listing those releases. So doze-rs
-# needs no token here.
+# The registry PULLS. On a schedule it looks at each module's release, in the repository
+# that registry/doze/<name>/source names, and signs any version the registry does not have
+# yet. The module's own modules-release.yml puts each version there, on one release whose
+# tag is the module's name (index.yaml, meta.yaml, the archives). So the modules'
+# repositories need no token here. The schedule also looks at the bare-name releases of
+# doze-dev/doze, by its earlier name doze-rs, where a module without a source file is sought.
 #
 # It can also be run now: by a repository_dispatch from a release workflow (the
 # payload's "sources" map is remembered as the module's source), or manually, which
@@ -14,7 +13,7 @@
 #
 # The ed25519 signing key lives ONLY here, as an Actions secret
 # (DOZE_SIGNING_KEY) that matches the committed registry/doze/keys.json — so
-# signing happens where the key is, and doze-modules never needs it.
+# signing happens where the key is, and no module's repository needs it.
 #
 # The job re-runs the same publish + validate scripts a human would, then commits
 # the signed index.yaml files. The push to main triggers the existing deploy.yml,
@@ -23,10 +22,8 @@
 name: publish
 
 on:
-  # Hourly pull of doze-rs's module releases. (It was off 2026-11-18 to 2026-11-21 while the
-  # withdrawn Go modules were replaced by the Rust ones from doze-rs.)
   schedule:
-    - cron: '17 * * * *' # hourly
+    - cron: '17 * * * *' # hourly on paper; GitHub leaves out most runs, so expect 3 to 10 hours
   repository_dispatch:
     types: [modules-published]
   workflow_dispatch:
@@ -72,8 +69,8 @@ jobs:
           if [ "${{ github.event_name }}" = "schedule" ]; then
             # What is new: a version in the source's release index the registry lacks.
             # A source with no release yet (404) is simply nothing new. Candidates: every
-            # module here, and every rolling module release in doze-rs (a tag that is a bare
-            # name; doze's own v* releases live in doze-dev/doze).
+            # module here, and every module release in doze-dev/doze (a tag that is a
+            # bare name, not a v*).
             known=$(find registry/doze -mindepth 1 -maxdepth 1 -type d -exec basename {} \;)
             released=$(gh release list -R doze-dev/doze-rs --limit 200 --json tagName --jq '.[].tagName' | grep -E '^[a-z][a-z0-9-]*$' || true)
             # Every withdrawn version (withdrawn.yaml), one "doze/<name> <version>" a line.
@@ -125,7 +122,7 @@ jobs:
           for name in $NAMES; do
             expect=$(echo "${VERSIONS:-null}" | jq -r --arg n "$name" 'if type == "string" then fromjson else . end | .[$n]? // empty' 2>/dev/null || true)
             # Where the module's release lives (owner/repo): the dispatch's sources map,
-            # else the file beside its index, else doze-rs. It is remembered beside the
+            # else the file beside its index, else doze-dev/doze. It is remembered beside the
             # index, so a manual re-sign of the full set reads the same release again.
             src=$(echo "${SOURCES:-null}" | jq -r --arg n "$name" 'if type == "string" then fromjson else . end | .[$n]? // empty' 2>/dev/null || true)
             [ -z "$src" ] && [ -f "registry/doze/$name/source" ] && src=$(cat "registry/doze/$name/source")
