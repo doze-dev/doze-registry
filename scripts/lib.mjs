@@ -74,7 +74,7 @@ export function assertSigningRuntime() {
 		console.error(
 			`✗ ${runtime} fails the ed25519 self-test (key derivation/signing is broken — known in Bun 1.2.x).\n` +
 				`  Run key operations under Node instead:\n` +
-				`    npm run keygen | npm run sign | npm run publish   (already mapped to node)\n` +
+				`    npm run keygen | npm run publish   (already mapped to node)\n` +
 				`    or: node scripts/<script>.mjs …`
 		);
 		process.exit(1);

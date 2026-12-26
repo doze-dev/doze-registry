@@ -16,7 +16,7 @@ what those leave out.
 
 - Before a push: `bun scripts/validate.mjs --against=origin/main`, `bun run test:conformance` and `bun run build`. CI
   does not run the second.
-- `bun run <script>` starts Node. `keygen`, `sign` and `publish` must run under it: some versions of bun derive a wrong
+- `bun run <script>` starts Node. `keygen` and `publish` must run under it: some versions of bun derive a wrong
   public key from an ed25519 private key. The scripts test for that when they start. Keep that test.
 - `publish.yml` installs only `yaml`, so `publish.mjs` and `validate.mjs` may import nothing else from npm.
 

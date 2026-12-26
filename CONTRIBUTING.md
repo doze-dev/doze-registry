@@ -55,7 +55,7 @@ the pull request what you did try.
 | `scripts/validate.mjs`, `build.mjs` | the checks; `dist/` with its headers and redirects |
 | `scripts/instead.mjs` | the page of a module that is gone |
 | `scripts/publish.mjs` | signs a module's release |
-| `scripts/sign.mjs`, `keygen.mjs` | sign a single file, make a key pair. No workflow uses them |
+| `scripts/keygen.mjs` | makes a key pair. No workflow uses it |
 | `scripts/domain-check.sh` | looks at the public addresses from outside |
 
 ## Send it
