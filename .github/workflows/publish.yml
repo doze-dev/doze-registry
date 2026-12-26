@@ -50,10 +50,13 @@ jobs:
         with:
           node-version: '20'
 
-      # The publish/validate scripts import only 'yaml'; skip the rest (wrangler):
-      # this job signs text files, deploy.yml publishes them.
-      - name: Install script dependencies
-        run: npm install --no-save yaml
+      # Exactly what bun.lock pins, checked against its hashes, with no install scripts run. Without the
+      # development packages that leaves `yaml`, the only one the scripts import. The key is not in reach here:
+      # only the step that signs has it.
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: '1.4.0'
+      - run: bun install --frozen-lockfile --ignore-scripts --production
 
       # Resolve the module set: the dispatch payload is a JSON array; the manual
       # input is a space-separated list or "all" (every module DIRECTORY on disk —
@@ -114,11 +117,12 @@ jobs:
         if: steps.set.outputs.names != ''
         env:
           DOZE_SIGNING_KEY: '${{ secrets.DOZE_SIGNING_KEY }}'
+          NAMES: ${{ steps.set.outputs.names }}
           VERSIONS: '${{ toJSON(github.event.client_payload.versions) }}'
           SOURCES: '${{ toJSON(github.event.client_payload.sources) }}'
         run: |
           failed=""
-          for name in ${{ steps.set.outputs.names }}; do
+          for name in $NAMES; do
             expect=$(echo "${VERSIONS:-null}" | jq -r --arg n "$name" 'if type == "string" then fromjson else . end | .[$n]? // empty' 2>/dev/null || true)
             # Where the module's release lives (owner/repo): the dispatch's sources map,
             # else the file beside its index, else doze-rs. It is remembered beside the

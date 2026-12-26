@@ -32,7 +32,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - run: npm install --no-save yaml
+      # Exactly what bun.lock pins, checked against its hashes, with no install scripts run. Without the
+      # development packages that leaves `yaml`, the only one the scripts import. The key is not in reach here:
+      # only the step that signs has it.
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: '1.4.0'
+      - run: bun install --frozen-lockfile --ignore-scripts --production
       - name: Sign latest.yaml
         env:
           DOZE_SIGNING_KEY: '${{ secrets.DOZE_SIGNING_KEY }}'
