@@ -1,12 +1,11 @@
 // conformance-check — verifies the JS signing scheme in lib.mjs against the
-// checked-in fixture shared with the Go verifier, guarding JS<->Go drift of the
+// checked-in fixture shared with doze, so that the two cannot drift apart on the
 // ed25519 / lowercase-hex-SHA256 / schema-1 canonical-payload format.
 //
 //   bun run test:conformance     (or: bun scripts/conformance-check.mjs)
 //
-// The fixture's byte-identical twin lives in the doze-sdk repo at
-// doze-sdk/modindex/testdata/conformance/fixture.json, exercised by
-// doze-sdk/modindex/conformance_test.go (go test ./modindex/). If either test
+// The fixture's byte-identical twin is crates/doze-cli/tests/fixtures/conformance.json
+// in doze-dev/doze, read by crates/doze-cli/tests/registry.rs. If either test
 // fails after a signing-scheme change, the two implementations have drifted —
 // fix the code, don't regenerate the fixture to paper over it.
 //
@@ -55,7 +54,7 @@ tampered.channels.stable = '9.9.9';
 check('tampered channels fail verification', !verifyIndex(pub, tampered));
 
 if (failed) {
-	console.error(`✗ conformance: ${failed} check(s) failed — JS and Go signing schemes may have drifted`);
+	console.error(`✗ conformance: ${failed} check(s) failed — this repository and doze may sign and check differently`);
 	process.exit(1);
 }
 console.log('✓ conformance: JS signing scheme matches the checked-in fixture');

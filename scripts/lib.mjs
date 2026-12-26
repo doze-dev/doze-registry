@@ -1,10 +1,9 @@
 // Shared crypto + manifest helpers for the doze module registry.
 //
-// The signing scheme is byte-for-byte interoperable with the doze client
-// (doze-sdk/binaries): a publisher key is a raw 32-byte ed25519 public key,
+// The signing scheme is byte-for-byte the one doze checks
+// (crates/doze-fetch/src/registry in doze-dev/doze): a publisher key is a raw 32-byte ed25519 public key,
 // base64-encoded; a signature is ed25519 over the *lowercase-hex SHA256 string*
-// of the archive, base64-encoded. Verify on the client:
-//   ed25519.Verify(pub, []byte(hexSha), sig)
+// of the archive, base64-encoded.
 import {
 	createHash,
 	createPublicKey,
@@ -74,7 +73,7 @@ export function assertSigningRuntime() {
 		console.error(
 			`✗ ${runtime} fails the ed25519 self-test (key derivation/signing is broken — known in Bun 1.2.x).\n` +
 				`  Run key operations under Node instead:\n` +
-				`    npm run keygen | npm run sign | npm run publish   (already mapped to node)\n` +
+				`    npm run keygen | npm run publish   (already mapped to node)\n` +
 				`    or: node scripts/<script>.mjs …`
 		);
 		process.exit(1);
@@ -115,7 +114,7 @@ export function toYaml(obj) {
 	return stringify(obj, { lineWidth: 0 });
 }
 
-// SCHEMA is the module index schema this registry serves (doze-sdk/modindex).
+// SCHEMA is the module index schema this registry serves, and the only one doze reads.
 export const SCHEMA = 1;
 
 // eachArtifact yields { version, triple, art, release } over a parsed schema-1
@@ -131,9 +130,10 @@ export function* eachArtifact(idx) {
 // canonicalIndexPayload renders the signed portion of a schema-1 index —
 // module, namespace, releases, channels — as canonical JSON: object keys sorted
 // at every level, no whitespace, empty optional fields omitted, sha256
-// lowercased. Byte-for-byte identical to the doze client's
-// modindex.CanonicalPayload (Go json.Marshal sorts map keys), so a signature
-// made here verifies there.
+// lowercased. Byte for byte what doze makes of the same index (`payload` in its
+// registry/index.rs), so a signature made here verifies there. A release's
+// `doze` field is not in it: adding it would break the signature for every doze
+// that is out.
 export function canonicalIndexPayload(idx) {
 	const releases = {};
 	for (const [v, r] of Object.entries(idx?.releases ?? {})) {
@@ -157,8 +157,7 @@ export function canonicalIndexPayload(idx) {
 	return stableStringify(payload);
 }
 
-// stableStringify is JSON.stringify with object keys sorted recursively — the
-// JS half of the canonical form shared with Go.
+// stableStringify is JSON.stringify with object keys sorted recursively.
 function stableStringify(v) {
 	if (Array.isArray(v)) return `[${v.map(stableStringify).join(',')}]`;
 	if (v !== null && typeof v === 'object') {
@@ -217,12 +216,12 @@ export function history(prev, next) {
 	return { carried, changed };
 }
 
-// loadWithdrawn reads withdrawn.yaml: the modules the owner took out of the
-// registry, each with its date, reason and the versions it withdrew. Returns
+// loadWithdrawn reads withdrawn.yaml: the modules taken out of the registry,
+// each with its date, reason and the versions it withdrew. Returns
 // { byModule: Map<"ns/name", Set<version>>, problems: [string] }. A withdrawal
 // covers its versions only: the module may be published again with new ones,
 // but a withdrawn version may never reappear (it would be a different binary
-// under a number a Go doze.lock may still name).
+// under a number an old doze.lock may still name).
 export function loadWithdrawn(path = 'withdrawn.yaml') {
 	const byModule = new Map();
 	const problems = [];

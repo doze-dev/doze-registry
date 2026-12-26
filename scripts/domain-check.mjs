@@ -18,14 +18,12 @@ const args = new Set(process.argv.slice(2));
 const PAGES = args.has('--pages');
 const DEEP = args.has('--deep');
 
-// The registry key doze compiles in (RegistryKey, doze internal/modules/modules.go).
+// The registry key doze compiles in (KEY in crates/doze-fetch/src/registry/signed.rs).
 // doze trusts this and nothing else; keys.json must publish the same key.
 const COMPILED_KEY = process.env.DOZE_REGISTRY_KEY || 'wC95e+48J4H5Em38vCj6YQuNjIdiYh9isRUWWeE9LUs=';
 // Where canonical/og:url/sitemap URLs must point, whichever host serves the page.
 const CANON = 'https://doze-dev.com';
-// Every module the registry must serve. A catalog missing one fails. The Go-built modules were withdrawn on
-// 2026-11-18 (withdrawn.yaml keeps that record, by version), and the database modules on 2026-12-25: they run as
-// containers.
+// Every module the registry must serve. A catalog missing one fails.
 const EXPECTED = (process.env.EXPECTED_MODULES || 'aws kafka').split(/\s+/).filter(Boolean);
 // Paths on the site that docs, the app and the READMEs link to.
 const SITE_PATHS = ['/', '/docs/', '/docs/doze/start/install/', '/download/', '/changelog/'];
@@ -189,7 +187,7 @@ async function site() {
 async function registry() {
 	const g = 'registry';
 	await checkCert(g, REGISTRY);
-	// A browser on the registry host is sent to the website (it has no registry pages since 2026-11-18).
+	// A browser on the registry host is sent to the website (its root has no page of its own).
 	const home = await req(REGISTRY + '/');
 	const homeLoc = home.headers.get('location') || '';
 	if (home.status === 301 && homeLoc === CANON + '/') pass(g, `${REGISTRY}/ → website`, `301 → ${homeLoc}`);
@@ -295,8 +293,6 @@ async function install() {
 		else fail(g, label, `${url}: ${r.status === 200 ? 'not a shell script' + (isHTML(t) ? ' (HTML)' : '') : why(r)}`);
 	};
 	await script('doze install script', APEX + '/install.sh');
-	// The doze-aws and doze-kafka install scripts went with their Go repos (2026-11-18); the
-	// Rust editions from doze-rs bring their own install path when they ship.
 
 	const rel = await get('https://api.github.com/repos/doze-dev/doze/releases/latest', { headers: { accept: 'application/vnd.github+json' } });
 	const latest = rel.status === 200 ? await rel.json() : null;

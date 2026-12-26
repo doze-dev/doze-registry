@@ -1,0 +1,67 @@
+# Tell people of a new doze: signs latest.yaml, which `doze` looks up once a day. Run by hand, after the release of that
+# version is published in doze-dev/doze; it refuses a version that is not out.
+name: announce
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'The version that is out, such as 0.3.0'
+        required: true
+      news:
+        description: 'What is new, in one line of at most 100 characters'
+        required: true
+      more_news:
+        description: 'A second line'
+        required: false
+      security:
+        description: 'It fixes a security problem'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write # to start the deploy after the commit
+
+concurrency: announce
+
+jobs:
+  announce:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      # Exactly what bun.lock pins, checked against its hashes, with no install scripts run. Without the
+      # development packages that leaves `yaml`, the only one the scripts import. The key is not in reach here:
+      # only the step that signs has it.
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: '1.4.0'
+      - run: bun install --frozen-lockfile --ignore-scripts --production
+      - name: Sign latest.yaml
+        env:
+          DOZE_SIGNING_KEY: '${{ secrets.DOZE_SIGNING_KEY }}'
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          NEWS: ${{ inputs.news }}
+          MORE: ${{ inputs.more_news }}
+          SECURITY: ${{ inputs.security }}
+        run: |
+          set -- "$VERSION" --news "$NEWS"
+          [ -z "$MORE" ] || set -- "$@" --news "$MORE"
+          [ "$SECURITY" != true ] || set -- "$@" --security
+          node scripts/latest.mjs "$@"
+      - run: node scripts/validate.mjs --against=HEAD
+      - name: Commit it
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          git config user.name  "doze-registry-bot"
+          git config user.email "bot@doze.dev"
+          git add latest.yaml
+          git diff --cached --quiet || { git commit -m "announce: doze $VERSION"; git push; }
+      # A push by this token starts no workflow, so the deploy is started here.
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy --repo "$GITHUB_REPOSITORY"

@@ -1,6 +1,6 @@
 // build — the static data host for registry.doze-dev.com (the `doze-registry`
-// Cloudflare Pages project). Nobody browses it: the `doze` CLI reads it, and the
-// website (https://doze-dev.com) has no registry pages since 2026-11-18.
+// Cloudflare Pages project). Nobody browses it: the `doze` CLI reads it, and people
+// read about the modules at https://doze-dev.com/registry.
 //
 // 1. validate (fails the build on a bad or unsigned artifact);
 // 2. copy the signed files to dist/ byte for byte:
@@ -18,6 +18,7 @@ import { cpSync, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync, rea
 import { execFileSync } from 'node:child_process';
 import { publicKeyObject, verify, verifyIndex, loadKeys, parseYaml, eachArtifact } from './lib.mjs';
 import { loadInstead, page } from './instead.mjs';
+import { FILE as LATEST } from './latest.mjs';
 
 const OUT = 'dist';
 const SITE = 'https://doze-dev.com';
@@ -80,6 +81,9 @@ for (const ns of dirs('registry')) {
 }
 writeFileSync(`${OUT}/index.json`, JSON.stringify(catalog, null, 2) + '\n');
 
+// The newest doze (scripts/latest.mjs), once one was announced.
+if (existsSync(LATEST)) cpSync(LATEST, `${OUT}/${LATEST}`);
+
 // 4. The pages of the modules that are gone.
 const { gone } = loadInstead();
 for (const m of gone) {
@@ -99,6 +103,7 @@ writeFileSync(
 	[
 		'/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  Access-Control-Allow-Origin: *\n',
 		rule('/index.json', json, 'public, max-age=60, must-revalidate'),
+		rule(`/${LATEST}`, yaml, 'public, max-age=300'),
 		rule('/:ns/keys.json', json, 'public, max-age=3600'),
 		rule('/:ns/:name/index.yaml', yaml, 'public, max-age=60, must-revalidate'),
 		rule('/:ns/:name/meta.yaml', yaml, 'public, max-age=300'),
@@ -108,10 +113,8 @@ writeFileSync(
 const data = served().filter((p) => !p.endsWith('/index.html')).sort();
 
 // 5b. _redirects. On Pages a matching rule wins over a static file, so every data
-// file comes first as a 200 rule to itself (served as is). /registry/* is the old
-// prefix (doze 0.1 read data under it): it drops the prefix. Anything else a person
-// lands on goes to the website, which has no registry pages since 2026-11-18 (the
-// registry is being rebuilt from scratch).
+// file comes first as a 200 rule to itself (served as is). /registry/* is an old
+// address: it drops the prefix. Anything else a person lands on goes to the website.
 const lines = data.map((p) => `${p}  ${p}  200`);
 // A module that is gone: its page, and every other path of it (its index too) goes there.
 for (const { ns, name } of gone) {
