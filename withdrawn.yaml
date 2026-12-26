@@ -10,6 +10,9 @@
 # So a new index can't bring back a withdrawn version, and an old withdrawal
 # can't excuse dropping a new one. Publish new versions above the
 # withdrawn ones.
+#
+# Versions of a module that stays are taken out by scripts/publish.mjs, so list them
+# here and leave its index alone (docs/releasing.md).
 withdrawn:
   - module: doze/kafka
     date: 2026-11-18

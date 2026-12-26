@@ -14,14 +14,26 @@ on:
 #     a fine-grained token with Contents: read and write on doze-dev/doze-website
 #     (what POST /repos/{owner}/{repo}/dispatches needs). Without it the step
 #     says so and skips, and the website keeps what it last read.
+#
+# One at a time, each with main as it is when its turn comes and not as it was when it was
+# asked for: two at once could end in the wrong order and leave the older index online,
+# which every doze that saw the newer one refuses. For the same reason nothing is sent
+# that is older than what is online.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: oven-sh/setup-bun@v2
       - run: bun install --frozen-lockfile
       - run: bun run build
+      - run: node scripts/live-check.mjs
       - uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -36,9 +48,10 @@ jobs:
             echo "::notice::WEBSITE_DISPATCH_TOKEN is not set; skipping the website rebuild"
             exit 0
           fi
+          sha=$(git rev-parse HEAD)
           curl -sSf -X POST \
             -H "Authorization: Bearer $TOKEN" \
             -H "Accept: application/vnd.github+json" \
             https://api.github.com/repos/doze-dev/doze-website/dispatches \
-            -d "{\"event_type\":\"registry-published\",\"client_payload\":{\"sha\":\"$GITHUB_SHA\"}}"
-          echo "asked doze-dev/doze-website to rebuild (registry-published, $GITHUB_SHA)"
+            -d "{\"event_type\":\"registry-published\",\"client_payload\":{\"sha\":\"$sha\"}}"
+          echo "asked doze-dev/doze-website to rebuild (registry-published, $sha)"

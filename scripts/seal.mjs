@@ -10,7 +10,7 @@
 // side of it: one changed byte breaks it, a line ending included.
 //
 // doze's reader is crates/doze-fetch/src/registry/seal.rs. The two are held to the same fixture (conformance-check.mjs).
-import { sign, verify, sha256Hex } from './lib.mjs';
+import { sign, verify, verifyIndex, parseYaml, sha256Hex } from './lib.mjs';
 
 // What is signed starts with these words. An artifact's signature is over a bare SHA-256 that a module's release states,
 // so without them a release could state the SHA-256 of an index of its own making and get it signed.
@@ -34,6 +34,16 @@ export function unseal(pubKeyObj, file) {
 	return parts && verify(pubKeyObj, message(parts.body), parts.sig) ? parts.body.toString('utf8') : null;
 }
 
+/**
+ * Whether `file` is an index as we signed it: by its seal, or by its older signature when it is from before the seal.
+ * One that says it was sealed, and has no seal, is not.
+ */
+export function ours(pubKeyObj, file) {
+	if (isSealed(file)) return unseal(pubKeyObj, file) !== null;
+	const idx = parseYaml(Buffer.from(file).toString('utf8'));
+	return idx?.seal === undefined && idx?.serial === undefined && verifyIndex(pubKeyObj, idx);
+}
+
 function split(file) {
 	const bytes = Buffer.from(file);
 	const at = bytes.lastIndexOf('\n', bytes.length - 2) + 1;
@@ -44,14 +54,21 @@ function split(file) {
 	return sig ? { body: bytes.subarray(0, at), sig } : null;
 }
 
+const serialAt = (ms) => Number(new Date(ms).toISOString().replace(/\D/g, '').slice(0, 14));
+
+/** The time a serial says, in milliseconds, or null when it is no time: 20269999999999 is not. doze ignores those. */
+export function serialTime(serial) {
+	const [, y, mo, d, h, mi, s] = /^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)$/.exec(String(serial)) ?? [];
+	const ms = Date.UTC(y, mo - 1, d, h, mi, s);
+	return y >= 2000 && serialAt(ms) === serial ? ms : null;
+}
+
 /**
  * The serial of an index that replaces one with serial `prev` (0 when there was none): the time in UTC, as
  * YYYYMMDDhhmmss. A time and not a count, so it is above every earlier one even when the file it replaces was put back,
  * or lost.
  */
-export function nextSerial(prev, now = new Date()) {
-	return Math.max(Number(now.toISOString().replace(/\D/g, '').slice(0, 14)), prev + 1);
-}
+export const nextSerial = (prev, now = new Date()) => serialAt(Math.max(now.getTime(), (serialTime(prev) ?? 0) + 1000));
 
 /** The serial of a parsed index, 0 when it has none. */
-export const serialOf = (idx) => (Number.isSafeInteger(idx?.serial) && idx.serial > 0 ? idx.serial : 0);
+export const serialOf = (idx) => (serialTime(idx?.serial) === null ? 0 : idx.serial);

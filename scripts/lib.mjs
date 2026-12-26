@@ -121,6 +121,15 @@ export const SCHEMA = 1;
 // SHA256 is what an artifact's checksum looks like.
 export const SHA256 = /^[0-9a-f]{64}$/;
 
+// older says whether version a is lower than b: dotted numbers, compared as numbers.
+export function older(a, b) {
+	const [x, y] = [a, b].map((v) => String(v).split('.').map(Number));
+	for (let i = 0; i < Math.max(x.length, y.length); i++) {
+		if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) < (y[i] ?? 0);
+	}
+	return false;
+}
+
 // eachArtifact yields { version, triple, art, release } over a parsed schema-1
 // index.yaml (releases.<version>.artifacts.<triple>).
 export function* eachArtifact(idx) {

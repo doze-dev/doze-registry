@@ -60,8 +60,9 @@ The seal is over the bytes and not over fields, so a field added later is covere
 know it. The other side of it is that a copy of an index has to be the same byte for byte. `.gitattributes` keeps git
 from changing the line endings.
 
-`latest.yaml` has one signature, made like `signature` with the same key, over `news`, `security` and `version`. doze
-ignores a file whose signature is wrong, and an old one that names an older doze than it has heard of.
+`latest.yaml` has one signature, with the same key, over the words `doze latest ` and the SHA-256 of `news`, `security`
+and `version` as JSON with sorted keys. doze ignores a file whose signature is wrong, and an old one that names an older
+doze than it has heard of.
 
 ## The serial
 
@@ -107,7 +108,8 @@ error[DZ0202]: the registry's index for kafka is refused: its signature does not
 
 So the host cannot change anything. You can point doze at a copy with `DOZE_REGISTRY`, which takes an address or a
 folder, and the checks are the same. Each address and each folder has a serial of its own in `registry-seen`, so a copy
-may be behind the registry it was made from. A copy from before the seal is refused: make it again.
+may be behind the registry it was made from. That is also true of a list of addresses: when the first does not answer,
+the next is held only to what doze has seen at that one. A copy from before the seal is refused: make it again.
 
 ## What a signature does not tell you
 

@@ -7,13 +7,18 @@
 // which shows at most two lines of news.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { sign, verify, sha256Hex, parseYaml, toYaml, privateKeyObject, publicFromPrivate, publicKeyObject, loadKeys, assertSigningRuntime } from './lib.mjs';
+import { sign, verify, sha256Hex, parseYaml, toYaml, privateKeyObject, publicFromPrivate, publicKeyObject, loadKeys, assertSigningRuntime, older } from './lib.mjs';
 
 export const FILE = 'latest.yaml';
 const KEYS = 'registry/doze/keys.json';
 const VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
-/** The bytes signed: keys sorted, no spaces, as doze makes them. */
+// What is signed starts with these words, as an index's seal does with its own (seal.mjs): an artifact's signature is
+// over a bare SHA-256 that a module's release states, and must never pass for this file's.
+const WORDS = 'doze latest ';
+const message = (latest) => WORDS + sha256Hex(Buffer.from(payload(latest)));
+
+/** What the file says, as it is hashed: keys sorted, no spaces, as doze makes it. */
 export const payload = ({ version, news, security }) => JSON.stringify({ news, security, version });
 
 /** What is wrong with a parsed file, one sentence each; empty when doze would believe it. */
@@ -26,21 +31,14 @@ export function problems(doc, pub) {
 		out.push('news is not one or two lines of at most 100 characters');
 	}
 	if (typeof doc?.security !== 'boolean') out.push('security is not true or false');
-	if (!out.length && !verify(pub, sha256Hex(Buffer.from(payload(doc))), doc.signature)) out.push('its signature is not one of the doze key');
+	if (!out.length && !verify(pub, message(doc), doc.signature)) out.push('its signature is not one of the doze key');
 	return out;
-}
-
-/** Whether version a is older than b. */
-export function older(a, b) {
-	const [x, y] = [a, b].map((v) => v.split('.').map(Number));
-	for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] < y[i];
-	return false;
 }
 
 /** The signed file for `latest`. */
 export function make(latest, secret) {
 	const { version, news, security } = latest;
-	const signature = sign(privateKeyObject(secret), sha256Hex(Buffer.from(payload(latest))));
+	const signature = sign(privateKeyObject(secret), message(latest));
 	return { schema: 1, version, news, security, signature };
 }
 

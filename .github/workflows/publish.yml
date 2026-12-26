@@ -33,7 +33,7 @@ on:
         required: false
         default: all
       new_serial:
-        description: 'Give them a new serial even when nothing is new: after an older index was online (docs/releasing.md)'
+        description: 'Seal the committed index as it is, with a new serial, and do not read the release: after an older index was online (docs/releasing.md)'
         type: boolean
         default: false
 
@@ -41,11 +41,20 @@ permissions:
   contents: write
   actions: write # to chain the deploy workflow after the bot commit
 
+# One at a time: two would sign from the same index, and the second could not push. A run
+# that waits gives way to a later one, which is why a run asked for by hand can end as
+# "cancelled": start it again.
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
 jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main # as it is now, and not as it was when a run that waited was asked for
 
       - uses: actions/setup-node@v4
         with:
@@ -71,30 +80,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ "${{ github.event_name }}" = "schedule" ]; then
-            # What is new: a version in the source's release index the registry lacks.
-            # A source with no release yet (404) is simply nothing new. Candidates: every
-            # module here, and every module release in doze-dev/doze (a tag that is a
-            # bare name, not a v*).
+            # Candidates: every module here, and every module release in doze-dev/doze (a tag
+            # that is a bare name, not a v*). scripts/due.mjs says which of them have to be
+            # signed: a new version, an index with no seal, a version that was withdrawn.
             known=$(find registry/doze -mindepth 1 -maxdepth 1 -type d -exec basename {} \;)
             released=$(gh release list -R doze-dev/doze-rs --limit 200 --json tagName --jq '.[].tagName' | grep -E '^[a-z][a-z0-9-]*$' || true)
-            # Every withdrawn version (withdrawn.yaml), one "doze/<name> <version>" a line.
-            withdrawn=$(node --input-type=module -e "import { loadWithdrawn } from './scripts/lib.mjs'; for (const [m, vs] of loadWithdrawn().byModule) for (const v of vs) console.log(m + ' ' + v);")
-            names=""
-            for name in $(printf '%s\n%s\n' "$known" "$released" | grep -v '^$' | sort -u); do
-              src=doze-dev/doze-rs
-              [ -f "registry/doze/$name/source" ] && src=$(cat "registry/doze/$name/source")
-              curl -sfL "https://github.com/$src/releases/download/$name/index.yaml" -o /tmp/release.yaml || continue
-              for v in $(yq '.releases | keys | .[]' /tmp/release.yaml); do
-                # A withdrawn version is not new: it may never be signed again.
-                if printf '%s\n' "$withdrawn" | grep -qxF "doze/$name $v"; then continue; fi
-                if [ ! -f "registry/doze/$name/index.yaml" ] || ! yq -e ".releases.\"$v\"" "registry/doze/$name/index.yaml" >/dev/null 2>&1; then
-                  names="$names $name"
-                  break
-                fi
-              done
-            done
+            names=$(printf '%s\n%s\n' "$known" "$released" | node scripts/due.mjs)
             names=$(echo $names | xargs)
-            echo "new releases: ${names:-none}"
+            echo "to sign: ${names:-none}"
           elif [ "${{ github.event_name }}" = "repository_dispatch" ]; then
             # Tolerate both a real JSON array and a stringified one (older
             # senders used `gh api -f`, which stringifies everything).

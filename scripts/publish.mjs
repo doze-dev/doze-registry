@@ -16,17 +16,22 @@
 // Last comes the seal (seal.mjs), over the whole file with its serial: a doze that
 // has seen a higher serial refuses this one. Writes registry/<ns>/<name>/index.yaml.
 //
-// An index that says nothing new keeps its serial, and so every byte. --new-serial
-// gives it a new one all the same: it is the way out when an older index was put
-// online and doze refuses it (docs/releasing.md).
+// An index that says nothing new keeps its serial, and so every byte.
+//
+// --new-serial does not read the release: it seals the index that is committed as it
+// is, with a new serial. It is the way out when an older index was put online and is
+// the right one (docs/releasing.md).
+//
+// A withdrawn version (withdrawn.yaml) is left out, whether the release has it or the
+// index before. That is also the only way `stable` can go back.
 //
 // It does NOT download the archives — it signs the SHA256 the release manifest
 // already published (built by our own CI). `validate --remote` is the gate: it
 // re-downloads each archive and confirms the SHA256 matches the signed value
 // before anything is trusted or deployed.
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
-import { nextSerial, seal, serialOf } from './seal.mjs';
-import { privateKeyObject, sign, signIndex, parseYaml, toYaml, eachArtifact, publicFromPrivate, loadKeys, SCHEMA, SHA256, assertSigningRuntime, history, loadWithdrawn } from './lib.mjs';
+import { nextSerial, ours, seal, serialOf } from './seal.mjs';
+import { privateKeyObject, sign, signIndex, parseYaml, toYaml, eachArtifact, publicFromPrivate, publicKeyObject, loadKeys, SCHEMA, SHA256, assertSigningRuntime, history, loadWithdrawn, older } from './lib.mjs';
 
 assertSigningRuntime();
 
@@ -72,8 +77,27 @@ if (pub !== loadKeys(keysPath).key) {
 
 const releaseBase = (baseFlag || `${DEFAULT_RELEASE_BASE}/${name}`).replace(/\/+$/, '');
 const manifestUrl = `${releaseBase}/index.yaml`;
-let idx;
-for (let attempt = 1; ; attempt++) {
+const dir = `registry/${ns}/${name}`;
+const before = existsSync(`${dir}/index.yaml`) ? readFileSync(`${dir}/index.yaml`, 'utf8') : null;
+// What is taken over from the index before gets our signature again, so it must have ours now.
+if (before && !ours(publicKeyObject(pub), before)) {
+	console.error(`${dir}/index.yaml was changed after it was signed; nothing is taken over from it. Put back the one from the last publish`);
+	process.exit(1);
+}
+const prev = before && parseYaml(before);
+if (newSerial && !prev) {
+	console.error(`--new-serial: there is no ${dir}/index.yaml to seal`);
+	process.exit(1);
+}
+// A withdrawn version never comes back, whatever the release index says.
+const withdrawn = loadWithdrawn().byModule.get(source) ?? new Set();
+if (withdrawn.has(expectVersion)) {
+	console.error(`${source} ${expectVersion} was withdrawn (withdrawn.yaml) and may not be published again; release a higher version`);
+	process.exit(1);
+}
+
+let idx = newSerial ? parseYaml(before) : null;
+for (let attempt = 1; !newSerial; attempt++) {
 	idx = parseYaml(await fetchText(manifestUrl));
 	if (!expectVersion || idx?.releases?.[expectVersion]) break;
 	if (attempt >= 12) {
@@ -95,13 +119,6 @@ if (!idx.releases || Object.keys(idx.releases).length === 0) {
 	console.error(`${manifestUrl}: index has no releases`);
 	process.exit(1);
 }
-// A withdrawn version (withdrawn.yaml) never comes back, whatever the release index says.
-const withdrawnHere = loadWithdrawn().byModule.get(source) ?? new Set();
-const resurrected = Object.keys(idx.releases).filter((v) => withdrawnHere.has(v));
-if (resurrected.length) {
-	console.error(`${manifestUrl}: ${resurrected.join(', ')} of ${source} ${resurrected.length > 1 ? 'were' : 'was'} withdrawn (withdrawn.yaml) and may not be published again; release a higher version`);
-	process.exit(1);
-}
 // The signer owns the namespace claim: whatever the release says, the signed copy
 // carries the namespace the key actually belongs to.
 idx.namespace = ns;
@@ -118,9 +135,6 @@ for (const { art } of eachArtifact(idx)) {
 // Nothing published is ever dropped or changed (lib.mjs history): a version the
 // release index lacks, a release that lost its history, is carried over from
 // the registry's signed copy; one whose bytes changed stops the publish.
-const dir = `registry/${ns}/${name}`;
-const before = existsSync(`${dir}/index.yaml`) ? readFileSync(`${dir}/index.yaml`, 'utf8') : null;
-const prev = before && parseYaml(before);
 if (prev) {
 	const { carried, changed } = history(prev, idx);
 	if (changed.length) {
@@ -132,6 +146,24 @@ if (prev) {
 		idx.releases[version].artifacts[triple] = art;
 	}
 	if (carried.length) console.log(`kept ${carried.length} published artifact(s) the release index no longer listed`);
+}
+
+const out = Object.keys(idx.releases).filter((v) => withdrawn.has(v));
+for (const v of out) delete idx.releases[v];
+if (out.length) {
+	console.log(`left out ${out.join(', ')}: withdrawn (withdrawn.yaml)`);
+	const newest = Object.keys(idx.releases).reduce((a, b) => (a && older(b, a) ? a : b), null);
+	if (!newest) {
+		console.error(`every version of ${source} was withdrawn (withdrawn.yaml); release a higher one, or take the module's folder out`);
+		process.exit(1);
+	}
+	for (const [channel, head] of Object.entries(idx.channels ?? {})) if (withdrawn.has(head)) idx.channels[channel] = newest;
+}
+// A release that was made anew from an old copy would send everybody back.
+const [stableWas, stableIs] = [prev?.channels?.stable, idx.channels?.stable];
+if (stableWas && !withdrawn.has(stableWas) && (!stableIs || older(stableIs, stableWas))) {
+	console.error(`${name}: stable would go from ${stableWas} back to ${stableIs ?? 'none'}. To take ${stableWas} back, list it in withdrawn.yaml`);
+	process.exit(1);
 }
 
 const priv = privateKeyObject(secret);
@@ -164,7 +196,7 @@ console.log(`✓ published ${source}: ${signed} artifact(s) + index signed${same
 // doze-module-release writes from what the module declares). Copy it in when present so the site can't drift
 // from the code; keep whatever is committed when the release has none.
 try {
-	const meta = await fetchText(`${releaseBase}/meta.yaml`, { optional: true });
+	const meta = newSerial ? null : await fetchText(`${releaseBase}/meta.yaml`, { optional: true });
 	if (meta) {
 		writeFileSync(`${dir}/meta.yaml`, meta);
 		console.log(`✓ copied generated meta.yaml -> ${dir}/meta.yaml`);

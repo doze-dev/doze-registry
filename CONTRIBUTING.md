@@ -38,6 +38,7 @@ curl -i http://localhost:8788/doze/kafka/index.yaml
 | `bun run validate:remote` | also downloads every file and compares its SHA-256. Takes some minutes |
 | `bun run test:conformance` | our signing gives the same bytes as doze's |
 | `bun run test:publish` | what `publish.mjs` signs and refuses, with a throwaway key in a folder of its own |
+| `bun run test:deploy` | that nothing older than what is online is sent |
 | `bun run test:latest` | `latest.yaml` is signed as doze expects, and a changed one is refused |
 
 CI runs them all on a pull request. `validate:remote` is the slow one, so leave it to CI unless you
@@ -64,7 +65,8 @@ Every module has to be signed again before `bun run validate` passes there. Neve
 | `scripts/seal.mjs` | the seal over a whole index, and its serial |
 | `scripts/validate.mjs`, `build.mjs` | the checks; `dist/` with its headers and redirects |
 | `scripts/instead.mjs` | the page of a module that is gone |
-| `scripts/publish.mjs` | signs a module's release |
+| `scripts/publish.mjs`, `due.mjs` | signs a module's release; which modules the schedule signs |
+| `scripts/live-check.mjs` | compares `dist/` with what is online, before a deploy |
 | `latest.yaml`, `scripts/latest.mjs` | the newest doze, and what signs it. The file is there after the first `announce` |
 | `scripts/keygen.mjs` | makes a key pair. No workflow uses it |
 | `scripts/domain-check.sh` | looks at the public addresses from outside |
