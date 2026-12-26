@@ -16,6 +16,9 @@ channels:
 signature: dhq18h/Fz87ODrXu/VWPJ+CZF5f7Agcjsbgg2hmp3fRjnygJE6FNx47l+zBXV7pA/vbrIDCgOesBkZfGbX5wBA==
 ```
 
+The registry also has one file about doze itself: `latest.yaml`, which names the newest release. doze looks at it once a
+day, to tell you when there is something newer. It appears with the first release that is announced.
+
 To read about the modules themselves, go to [doze-dev.com/registry](https://doze-dev.com/registry/).
 
 ## What it promises
@@ -52,7 +55,7 @@ $ bun run validate
 ## Read on
 
 - [How it works](docs/how-it-works.md): the files, the two signatures, what doze checks, and the key
-- [Releasing](docs/releasing.md): how a version gets in, how it goes online, how one is withdrawn
+- [Releasing](docs/releasing.md): how a version gets in, how one is withdrawn, how a new doze is announced
 - [CONTRIBUTING.md](CONTRIBUTING.md): run it, test it, change it
 
 ## Licence

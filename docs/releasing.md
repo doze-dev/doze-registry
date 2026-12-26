@@ -1,7 +1,8 @@
 # Releasing
 
-How a version of a module gets from its own repository to somebody's doze, and how one is taken out again. Nobody here
-edits an index by hand: any change breaks its signature, and only the workflow has the key.
+How a version of a module gets from its own repository to somebody's doze, how one is taken out again, and how people
+hear of a new doze. Nobody here edits an index by hand: any change breaks its signature, and only the workflows have the
+key.
 
 ## How a version gets in
 
@@ -46,7 +47,7 @@ compares its checksum.
 
 | Secret | Used by | |
 |---|---|---|
-| `DOZE_SIGNING_KEY` | `publish.yml` | the private key ([what rests on it](how-it-works.md#the-key)) |
+| `DOZE_SIGNING_KEY` | `publish.yml`, `announce.yml`; in each, only the step that signs | the private key ([what rests on it](how-it-works.md#the-key)) |
 | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | `deploy.yml` | sending `dist/` to Cloudflare Pages |
 | `WEBSITE_DISPATCH_TOKEN` | `deploy.yml` | optional: tells doze-website's repository of a deploy. Without it the step is skipped |
 
@@ -78,6 +79,19 @@ What somebody with a withdrawn version in their `doze.lock` sees:
 | `doze modules verify` | fails, and names the module |
 
 The files stay on GitHub, where whoever has the address can still get them.
+
+## Announcing a new doze
+
+doze learns of its own new version from `latest.yaml`. A maintainer writes it with the workflow `announce`, after the
+release is out:
+
+```sh
+gh workflow run announce.yml -R doze-dev/doze-registry -f version=X.Y.Z -f news="What is new, in one line"
+```
+
+`-f more_news="…"` adds a second line, and `-f security=true` says that it fixes a security problem. A line has at most
+100 characters. `scripts/latest.mjs` refuses a version that is not a published release of doze-dev/doze with files, and
+one older than the last that was announced. Then the workflow commits the signed file and starts the deploy.
 
 ## Do not delete old releases
 

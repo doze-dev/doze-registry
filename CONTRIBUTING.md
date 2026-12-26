@@ -37,13 +37,21 @@ curl -i http://localhost:8788/doze/kafka/index.yaml
 | `bun scripts/validate.mjs --against=origin/main` | also that nothing published was dropped or changed |
 | `bun run validate:remote` | also downloads every file and compares its SHA-256. Takes some minutes |
 | `bun run test:conformance` | our signing gives the same bytes as doze's |
+| `bun run test:latest` | `latest.yaml` is signed as doze expects, and a changed one is refused |
 
-CI runs all but the last on a pull request. `validate:remote` is the slow one, so leave it to CI unless you changed it.
-If `test:conformance` fails, the code is wrong and not the fixture: doze has the same file and would refuse what we
-sign.
+CI runs all but `test:conformance` on a pull request. `validate:remote` is the slow one, so leave it to CI unless you
+changed it. If `test:conformance` fails, the code is wrong and not the fixture: doze has the same file and would refuse
+what we sign.
 
-You cannot sign without the key, so a change to `publish.mjs` cannot be tried from end to end on your machine. Say in
-the pull request what you did try.
+You cannot sign for the registry without its key, but you can try `publish.mjs` with a key of your own, in a clone you
+throw away: delete `registry/doze/keys.json`, make a pair with `bun run keygen doze`, and sign with that:
+
+```sh
+DOZE_SIGNING_KEY="$(cat doze.secret.key)" node scripts/publish.mjs doze/kafka \
+  --release-base https://github.com/doze-dev/doze-broker/releases/download/kafka
+```
+
+Every module has to be signed again before `bun run validate` passes there. Never commit any of it.
 
 ## Where things are
 
@@ -55,6 +63,7 @@ the pull request what you did try.
 | `scripts/validate.mjs`, `build.mjs` | the checks; `dist/` with its headers and redirects |
 | `scripts/instead.mjs` | the page of a module that is gone |
 | `scripts/publish.mjs` | signs a module's release |
+| `latest.yaml`, `scripts/latest.mjs` | the newest doze, and what signs it. The file is there after the first `announce` |
 | `scripts/keygen.mjs` | makes a key pair. No workflow uses it |
 | `scripts/domain-check.sh` | looks at the public addresses from outside |
 

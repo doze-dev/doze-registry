@@ -4,7 +4,7 @@ What the registry's files say, what is signed, what doze does with it, and what 
 
 ## The files
 
-Everything is under `registry/doze/`. `doze` is the namespace, and doze accepts no other.
+Everything about modules is under `registry/doze/`. `doze` is the namespace, and doze accepts no other.
 
 | File | |
 |---|---|
@@ -15,6 +15,10 @@ Everything is under `registry/doze/`. `doze` is the namespace, and doze accepts 
 
 They are served as they are, without the `registry/` in front. The build adds `index.json`, a list of all modules
 that `doze init` reads. It is not signed either.
+
+`latest.yaml`, beside `registry/`, is about doze and not about a module: the newest version, one or two lines of news,
+and whether it fixes a security problem. There is no such file until a release was
+[announced](releasing.md#announcing-a-new-doze).
 
 One version in `index.yaml` looks like this, with the long values cut:
 
@@ -48,6 +52,9 @@ Both are ed25519, made with the same key.
 
 The field `doze` is outside the signature. Somebody who changes it can make a doze pass over a version, and cannot make
 it run anything.
+
+`latest.yaml` has one signature, made the same way with the same key, over `news`, `security` and `version`. doze
+ignores a file whose signature is wrong. The worst an old one can do is keep quiet about a newer doze.
 
 doze has its own code for the same scheme. A file with a throwaway key and known signatures,
 `scripts/testdata/conformance/fixture.json`, is in both repositories, and each tests itself against it.

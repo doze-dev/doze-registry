@@ -7,18 +7,20 @@ what those leave out.
 
 ## Never
 
-- Edit `index.yaml`, or regenerate `scripts/testdata/conformance/fixture.json` to make a test pass.
+- Edit `index.yaml` or `latest.yaml`, or regenerate `scripts/testdata/conformance/fixture.json` to make a test pass.
 - Print, copy or ask for a secret's value, or commit one. `*.secret.key` is ignored by git.
-- Start `publish.yml` or `deploy.yml`, or merge: both change what every doze reads. A person does that.
+- Start `publish.yml`, `announce.yml` or `deploy.yml`, or merge: each changes what every doze reads. A person does
+  that.
 - Give a withdrawn version's number to anything, or remove an entry from `withdrawn.yaml`.
 
 ## Checking
 
-- Before a push: `bun scripts/validate.mjs --against=origin/main`, `bun run test:conformance` and `bun run build`. CI
-  does not run the second.
-- `bun run <script>` starts Node. `keygen` and `publish` must run under it: some versions of bun derive a wrong
-  public key from an ed25519 private key. The scripts test for that when they start. Keep that test.
-- `publish.yml` installs only `yaml`, so `publish.mjs` and `validate.mjs` may import nothing else from npm.
+- Before a push: `bun scripts/validate.mjs --against=origin/main`, `bun run test:conformance`, `bun run test:latest` and
+  `bun run build`. CI does not run the second.
+- `bun run <script>` starts Node. `keygen`, `publish` and `latest` must run under it: some versions of bun derive a
+  wrong public key from an ed25519 private key. The scripts test for that when they start. Keep that test.
+- The two jobs that sign install only `yaml`, at the version in `bun.lock` and without install scripts, and only the
+  signing step gets the key. Keep both: whatever that step loads can read the key.
 
 ## Where a change needs a second change
 
@@ -26,6 +28,7 @@ what those leave out.
   `crates/doze-cli/tests/fixtures/conformance.json`. The two fixtures are the same byte for byte.
 - `registry/doze/keys.json`: the key built into doze (`registry/signed.rs` there) and `COMPILED_KEY` in
   `scripts/domain-check.mjs`. It takes a release of doze.
+- `latest.yaml`'s fields: `registry/latest.rs` in the same folder of doze.
 - A module added or removed: `EXPECTED` in `scripts/domain-check.mjs`.
 - `registry/doze/<module>/meta.yaml` comes from the module's release and is overwritten by the next one. Change it in
   the module's repository. doze-website's `scripts/sources.ts` reads it.
