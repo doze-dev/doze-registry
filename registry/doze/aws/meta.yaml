@@ -4,9 +4,9 @@ tagline: The whole local AWS as one service.
 category: cloud
 engine: aws
 port: 4566
-example: "aws \"local\" {\n  port = 4566\n\n  bucket \"uploads\" { versioning = true }\n  queue  \"emails\"  {\n    dlq          = \"auto\"\n    max_receives = 5\n  }\n  queue  \"orders\"  {\n    fifo          = true\n    content_dedup = true\n  }\n\n  topic \"signups\" {\n    subscribe {\n      queue = \"emails\"\n      raw   = true\n    }\n  }\n\n  table \"sessions\" {\n    key = \"session_id:S\"\n    ttl = \"expires_at\"\n  }\n\n  rule \"order_placed\" {\n    pattern = \"{\\\"source\\\":[\\\"shop.checkout\\\"]}\"\n    targets = [\"queue:emails\"]\n  }\n\n  key \"app_key\" {}\n  secret \"db_password\" { value = \"s3cr3t\" }\n  parameter \"/app/feature/banner\" { value = \"hello\" }\n}\n"
+example: "module aws \"local\" {\n  port = 4566\n\n  bucket \"uploads\" { versioning = true }\n  queue  \"emails\"  {\n    dlq          = \"auto\"\n    max_receives = 5\n  }\n  queue  \"orders\"  {\n    fifo          = true\n    content_dedup = true\n  }\n\n  topic \"signups\" {\n    subscribe {\n      queue = \"emails\"\n      raw   = true\n    }\n  }\n\n  table \"sessions\" {\n    key = \"session_id:S\"\n    ttl = \"expires_at\"\n  }\n\n  rule \"order_placed\" {\n    pattern = \"{\\\"source\\\":[\\\"shop.checkout\\\"]}\"\n    targets = [\"queue:emails\"]\n  }\n\n  key \"app_key\" {}\n  secret \"db_password\" { value = \"s3cr3t\" }\n  parameter \"/app/feature/banner\" { value = \"hello\" }\n}\n"
 exampleLabel: local
-description: "Every doze-cloud service (S3, SQS, SNS, DynamoDB, Lambda, EventBridge, Step Functions, Kinesis, API Gateway, CloudFormation, IAM, KMS, SSM, Secrets Manager, STS) behind one endpoint, as one doze instance. Declare buckets, queues, topics, tables, functions, rules, keys, secrets, parameters and state machines as nested blocks; doze keeps them as a CloudFormation stack on the instance. A stock SDK or the aws CLI points AWS_ENDPOINT_URL at the one endpoint. One process, no Docker, no JVM."
+description: "AWS APIs on this machine, behind one endpoint, as one doze instance: S3, SQS, SNS, SES, DynamoDB, Lambda, ECR, ECS, API Gateway, Step Functions, EventBridge and its Scheduler, Kinesis, CloudWatch and its Logs, Secrets Manager, SSM Parameter Store, KMS, IAM, STS and CloudFormation. Declare the resources in the block and they exist on first connect; removing a block leaves its data. Lambda functions run as processes; functions from container images and ECS tasks run on a container engine."
 homepage: "https://github.com/doze-dev/doze-cloud"
 source: doze/aws
 client:
@@ -48,6 +48,10 @@ config:
       type: string
       default: us-east-1
       desc: "The AWS Region this stack lives in: its resources are made there, the server answers as that Region, and a client must use the same one (an SDK's region, AWS_REGION). Other modules read it as module.<name>.region. One of AWS's Region names, such as eu-west-2."
+    - name: iam
+      type: string
+      default: soft
+      desc: "What IAM does with a request its caller's policies refuse: soft (the default) logs it and lets it through, enforce refuses it as AWS does, off checks nothing."
   blocks:
     - name: bucket
       label: name
@@ -126,7 +130,7 @@ config:
           desc: Tags.
     - name: function
       label: name
-      desc: One Lambda function running as a real local process (code = a local directory).
+      desc: "One Lambda function running as a real local process (code = a local directory, deployed by doze)."
       arguments:
         - name: runtime
           type: string
@@ -136,7 +140,7 @@ config:
           desc: "The handler, for runtimes that take one."
         - name: code
           type: string
-          desc: "A local directory with the function's code, relative to doze.hcl."
+          desc: "A local directory with the function's code, relative to doze.hcl. After an edit, `doze sync` deploys it."
           required: true
         - name: env
           type: map(string)
@@ -198,17 +202,15 @@ config:
       arguments:
         - name: value
           type: string
-          desc: "The secret's value, as text."
-        - name: binary
-          type: string
-          desc: "The secret's value as base64, for binary secrets."
+          desc: "The secret's value, as text. A binary secret is made with the AWS CLI or an SDK, not here."
+          required: true
         - name: description
           type: string
           desc: A description.
         - name: force
           type: bool
           default: "false"
-          desc: "Accepted and has no effect: the declared value is written whenever the declaration changes."
+          desc: "Does nothing, and is accepted so that older files still load: the declared value is always written when its declaration changes."
         - name: tags
           type: map(string)
           desc: Tags.
@@ -229,7 +231,7 @@ config:
         - name: force
           type: bool
           default: "false"
-          desc: "Accepted and has no effect: the declared value is written whenever the declaration changes."
+          desc: "Does nothing, and is accepted so that older files still load: the declared value is always written when its declaration changes."
         - name: tags
           type: map(string)
           desc: Tags.
@@ -243,7 +245,7 @@ config:
           required: true
         - name: role
           type: string
-          desc: "Role ARN; the API requires one and nothing local evaluates it, so it defaults."
+          desc: "The role it runs as (an ARN). Left out, it gets one of its own, `doze-<name>`, which is allowed nothing: allow it what the definition calls before iam = enforce."
         - name: type
           type: string
           desc: STANDARD (the default) or EXPRESS.
@@ -258,7 +260,7 @@ config:
           default: "false"
           desc: "Act as an account in the SES sandbox: recipients must be verified (or the mailbox simulator), 200 messages a day."
     - name: containers
-      desc: Which container engine container-image functions run on (its socket); doze-aws finds one itself when left out.
+      desc: Which container engine ECS tasks and container-image functions run on (its socket); the one doze provides when left out.
       arguments:
         - name: socket
           type: string
